@@ -1,0 +1,215 @@
+package fr.kurzawa.abeille
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Application
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+enum class BluetoothStatus { Unsupported, PermissionNeeded, Off, Ready }
+
+data class PairedDevice(val address: String, val name: String)
+
+sealed interface Link {
+    data object Idle : Link
+    data class Connecting(val device: PairedDevice) : Link
+    data class Connected(val device: PairedDevice) : Link
+}
+
+enum class MeasureKind { Weigh, Zero }
+
+data class RunningMeasure(val kind: MeasureKind, val startedAt: Long)
+
+data class HiveUiState(
+    val bluetooth: BluetoothStatus = BluetoothStatus.Ready,
+    val devices: List<PairedDevice> = emptyList(),
+    val link: Link = Link.Idle,
+    val running: RunningMeasure? = null,
+    val lastMeasure: Measure? = null,
+    val history: List<Measure> = emptyList(),
+    val weightOffset: Double = 0.0,
+    val message: String? = null,
+)
+
+class HiveViewModel(application: Application) : AndroidViewModel(application) {
+    private val adapter: BluetoothAdapter? =
+        application.getSystemService(BluetoothManager::class.java)?.adapter
+    private val store = HiveStore(application)
+
+    private val _state = MutableStateFlow(HiveUiState())
+    val state: StateFlow<HiveUiState> = _state.asStateFlow()
+
+    private var connection: HiveConnection? = null
+    private var measureJob: Job? = null
+    private var autoConnectDone = false
+
+    init {
+        store.deviceAddress?.let(::loadDevice)
+    }
+
+    /** Relit le Bluetooth et les appareils appairés ; au premier passage, reconnecte le dernier boîtier. */
+    fun refresh() {
+        val status = bluetoothStatus()
+        val devices = if (status == BluetoothStatus.Ready) pairedDevices() else emptyList()
+        _state.update { it.copy(bluetooth = status, devices = devices) }
+        if (status != BluetoothStatus.Ready || autoConnectDone) return
+        autoConnectDone = true
+        val saved = store.deviceAddress ?: return
+        devices.firstOrNull { it.address == saved }?.let(::connect)
+    }
+
+    fun connect(device: PairedDevice) {
+        val bluetooth = adapter ?: return
+        if (state.value.link is Link.Connecting) return
+        disconnect()
+        if (device.address != store.deviceAddress) {
+            store.deviceAddress = device.address
+            loadDevice(device.address)
+        }
+        _state.update { it.copy(link = Link.Connecting(device)) }
+        viewModelScope.launch {
+            val opened = try {
+                HiveConnection.open(bluetooth.getRemoteDevice(device.address), viewModelScope)
+            } catch (e: HiveException) {
+                _state.update { it.copy(link = Link.Idle, message = e.message) }
+                return@launch
+            }
+            if (!isActive) {
+                opened.close()
+                return@launch
+            }
+            connection = opened
+            _state.update { it.copy(link = Link.Connected(device)) }
+            launch {
+                opened.awaitClosed()
+                onLinkClosed(opened)
+            }
+            measure(MeasureKind.Weigh)
+        }
+    }
+
+    fun disconnect() {
+        measureJob?.cancel()
+        connection?.let {
+            connection = null
+            it.close()
+        }
+        _state.update { it.copy(link = Link.Idle) }
+    }
+
+    /**
+     * Pesée : le poids lu moins la correction du zéro, ajouté à l'historique déjà corrigé
+     * (une nouvelle remise à zéro ne réécrit pas les anciennes pesées).
+     * Remise à zéro : le poids lu balance vide devient la correction ; il n'entre pas dans l'historique.
+     */
+    fun measure(kind: MeasureKind) {
+        val current = connection ?: return
+        val address = (state.value.link as? Link.Connected)?.device?.address ?: return
+        if (measureJob?.isActive == true) return
+        measureJob = viewModelScope.launch {
+            _state.update { it.copy(running = RunningMeasure(kind, System.currentTimeMillis())) }
+            try {
+                val reading = current.measure()
+                val takenAt = System.currentTimeMillis()
+                when (kind) {
+                    MeasureKind.Weigh -> {
+                        val offset = store.weightOffset(address)
+                        val measure = Measure(reading.copy(weight = reading.weight?.minus(offset)), takenAt)
+                        val history = appendToHistory(store.history(address), measure)
+                        store.setHistory(address, history)
+                        store.setLastMeasure(address, measure)
+                        _state.update { it.copy(lastMeasure = measure, history = history) }
+                    }
+                    MeasureKind.Zero -> {
+                        val offset = reading.weight
+                            ?: throw HiveException("Le boîtier n'a pas donné de poids : remise à zéro impossible.")
+                        val measure = Measure(reading.copy(weight = 0.0), takenAt)
+                        store.setWeightOffset(address, offset)
+                        store.setLastMeasure(address, measure)
+                        _state.update { it.copy(weightOffset = offset, lastMeasure = measure) }
+                    }
+                }
+            } catch (e: HiveException) {
+                _state.update { it.copy(message = e.message) }
+            } finally {
+                _state.update { it.copy(running = null) }
+            }
+        }
+    }
+
+    fun cancelMeasure() {
+        measureJob?.cancel()
+    }
+
+    fun clearZero() {
+        val address = store.deviceAddress ?: return
+        store.setWeightOffset(address, 0.0)
+        _state.update { it.copy(weightOffset = 0.0) }
+    }
+
+    /** Retire une pesée ratée (couvercle ouvert, quelqu'un appuyé sur la ruche…). */
+    fun deleteMeasure(measure: Measure) {
+        val address = store.deviceAddress ?: return
+        val history = state.value.history - measure
+        store.setHistory(address, history)
+        val last = state.value.lastMeasure.takeUnless { it == measure } ?: history.lastOrNull()
+        last?.let { store.setLastMeasure(address, it) } ?: store.clearLastMeasure(address)
+        _state.update { it.copy(history = history, lastMeasure = last) }
+    }
+
+    fun messageShown() {
+        _state.update { it.copy(message = null) }
+    }
+
+    private fun loadDevice(address: String) {
+        _state.update {
+            it.copy(
+                weightOffset = store.weightOffset(address),
+                lastMeasure = store.lastMeasure(address),
+                history = store.history(address),
+            )
+        }
+    }
+
+    private fun onLinkClosed(closed: HiveConnection) {
+        if (connection !== closed) return // Fermeture voulue : disconnect() a déjà tout remis à zéro.
+        connection = null
+        _state.update { it.copy(link = Link.Idle, message = "La liaison avec le boîtier a été coupée.") }
+    }
+
+    private fun bluetoothStatus(): BluetoothStatus {
+        val bluetooth = adapter ?: return BluetoothStatus.Unsupported
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return BluetoothStatus.PermissionNeeded
+        }
+        return if (bluetooth.isEnabled) BluetoothStatus.Ready else BluetoothStatus.Off
+    }
+
+    /** Le dernier boîtier utilisé en tête, puis l'ordre alphabétique. */
+    @SuppressLint("MissingPermission") // Appelée seulement quand bluetoothStatus() vaut Ready.
+    private fun pairedDevices(): List<PairedDevice> {
+        val saved = store.deviceAddress
+        return adapter?.bondedDevices.orEmpty()
+            .map { PairedDevice(it.address, it.name ?: it.address) }
+            .sortedWith(compareByDescending<PairedDevice> { it.address == saved }.thenBy { it.name.lowercase() })
+    }
+
+    override fun onCleared() {
+        connection?.close()
+    }
+}

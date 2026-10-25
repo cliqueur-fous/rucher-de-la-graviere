@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Une abeille dans une alvéole. Zone sûre de l'icône adaptative : cercle de 33 autour de (54,54). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Alvéole -->
+    <path
+        android:pathData="M54,25.5L78.7,39.75L78.7,68.25L54,82.5L29.3,68.25L29.3,39.75Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round" />
+    <!-- Ailes -->
+    <group android:pivotX="46" android:pivotY="48" android:rotation="-28">
+        <path
+            android:pathData="M39,48a7,9.5 0,1 0,14 0a7,9.5 0,1 0,-14 0z"
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.9" />
+    </group>
+    <group android:pivotX="62" android:pivotY="48" android:rotation="28">
+        <path
+            android:pathData="M55,48a7,9.5 0,1 0,14 0a7,9.5 0,1 0,-14 0z"
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.9" />
+    </group>
+    <!-- Antennes -->
+    <path
+        android:pathData="M51.5,40.5Q49,35.5 46.5,34.5M56.5,40.5Q59,35.5 61.5,34.5"
+        android:strokeColor="@color/icon_bee"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+    <!-- Tête -->
+    <path
+        android:pathData="M48.5,44a5.5,5.5 0,1 0,11 0a5.5,5.5 0,1 0,-11 0z"
+        android:fillColor="@color/icon_bee" />
+    <!-- Corps rayé -->
+    <group>
+        <clip-path android:pathData="M45.5,59a8.5,12 0,1 0,17 0a8.5,12 0,1 0,-17 0z" />
+        <path
+            android:pathData="M45.5,47h17v24h-17z"
+            android:fillColor="@color/icon_bee" />
+        <path
+            android:pathData="M45.5,54h17v3.5h-17zM45.5,61h17v3.5h-17z"
+            android:fillColor="@color/icon_honey_light" />
+    </group>
+</vector>

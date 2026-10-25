@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* L'appli Android et le programme du boîtier ne contiennent pas de classes du site. */
+@source not '../../../ruche-connectee';
 /* Les polices sont importées en JS dans BaseLayout : importées ici, Tailwind les inlinerait
    sans réécrire les url(./files/...), d'où des 404 sur /_astro/files/*.woff2. */
 
