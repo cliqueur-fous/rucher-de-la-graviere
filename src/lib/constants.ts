@@ -3,7 +3,7 @@ export const SITE_CONFIG = {
   tagline: 'Miel artisanal de Condé-en-Brie',
   description:
     'Apiculteurs passionnés à Condé-en-Brie dans l\'Aisne. Miel de tournesols, de fleurs, pain d\'épices, nougat et nougatine. Vente sur les marchés et en direct.',
-  url: 'https://rucherdelagraviere.fr',
+  url: 'https://lerucherdelagraviere.fr',
   phone: '06 51 97 72 22',
   address: '3 place de l\'Église',
   city: '02330 Condé-en-Brie',
