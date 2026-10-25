@@ -1,97 +1,111 @@
 ---
 import { SITE_CONFIG, MARKETS } from '@/lib/constants';
+
+const query = encodeURIComponent(SITE_CONFIG.mapsQuery);
+const mapEmbed = `https://www.google.com/maps?q=${query}&output=embed`;
+const mapLink = `https://www.google.com/maps/search/?api=1&query=${query}`;
+const directionsLink = `https://www.google.com/maps/dir/?api=1&destination=${query}`;
 ---
 
-<section id="trouver" class="bg-secondary py-24">
-  <div class="mx-auto max-w-6xl px-4">
-    <div class="scroll-reveal mb-16 text-center">
-      <p class="text-sm font-medium uppercase tracking-widest text-primary">Venez nous voir</p>
-      <h2 class="mt-3 font-serif text-4xl font-bold text-foreground">Où nous trouver</h2>
+<section id="trouver" class="section bg-sand" aria-labelledby="trouver-title">
+  <div class="container-site">
+    <div class="reveal mx-auto max-w-2xl text-center">
+      <p class="eyebrow">Venez nous voir</p>
+      <h2 id="trouver-title" class="section-title">Où nous trouver</h2>
     </div>
 
-    <div class="scroll-reveal grid gap-8 md:grid-cols-2">
-      <!-- Marchés -->
-      <div class="rounded-2xl border border-border bg-card p-8 shadow-sm">
-        <div class="mb-6 flex items-center gap-3">
-          <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <svg class="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.15c0 .415.336.75.75.75z" />
-            </svg>
+    <div class="mt-14 grid gap-6 lg:mt-16 lg:grid-cols-12">
+      <div class="grid gap-6 lg:col-span-5">
+        <div class="reveal card p-7 sm:p-8">
+          <div class="flex items-center gap-4">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-honey-tint text-honey-ink" aria-hidden="true">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.15c0 .415.336.75.75.75z"></path>
+              </svg>
+            </span>
+            <h3 class="text-2xl font-semibold">Sur les marchés</h3>
           </div>
-          <h3 class="font-serif text-xl font-bold text-foreground">Sur les marchés</h3>
-        </div>
-        <div class="space-y-4">
-          {MARKETS.map((market) => (
-            <div class="rounded-xl bg-secondary p-4">
-              <p class="font-semibold text-foreground">{market.name}</p>
-              <p class="mt-1 text-sm text-muted">{market.schedule}</p>
-              <p class="text-sm text-muted">{market.location}</p>
-            </div>
-          ))}
-          <p class="text-sm text-muted/70 italic">
-            D'autres marchés selon la saison — appelez-nous pour connaître notre prochain passage !
+          <ul class="mt-6 space-y-3">
+            {
+              MARKETS.map((market) => (
+                <li class="rounded-xl bg-cream px-5 py-4">
+                  <p class="font-semibold text-ink">{market.name}</p>
+                  <p class="mt-1 text-[0.9375rem] text-muted">{market.schedule}</p>
+                  <p class="text-[0.9375rem] text-muted">{market.location}</p>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="mt-5 text-[0.9375rem] leading-relaxed text-muted">
+            D’autres marchés selon la saison. Appelez-nous pour connaître notre prochain passage&#8239;!
           </p>
+        </div>
+
+        <div class="reveal card p-7 sm:p-8" style="--i: 1">
+          <div class="flex items-center gap-4">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sage-tint text-sage-ink" aria-hidden="true">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"></path>
+              </svg>
+            </span>
+            <h3 class="text-2xl font-semibold">Vente directe</h3>
+          </div>
+          <p class="mt-6 leading-relaxed text-ink-soft">
+            Passez nous voir directement&#8239;! Nous vous accueillons sur rendez-vous pour vous faire découvrir nos miels et gourmandises.
+          </p>
+          <ul class="mt-6 space-y-3 text-[0.9375rem]">
+            <li class="flex items-start gap-3">
+              <svg class="mt-0.5 h-5 w-5 shrink-0 text-honey-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"></path>
+              </svg>
+              <address class="not-italic text-ink">
+                {SITE_CONFIG.address}<br />
+                {SITE_CONFIG.city}
+              </address>
+            </li>
+            <li class="flex items-center gap-3">
+              <svg class="h-5 w-5 shrink-0 text-honey-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"></path>
+              </svg>
+              <a href={SITE_CONFIG.phoneHref} class="font-semibold text-honey-ink underline-offset-4 hover:underline">{SITE_CONFIG.phone}</a>
+            </li>
+          </ul>
+          <a href={SITE_CONFIG.phoneHref} class="btn btn-honey mt-7 w-full sm:w-auto">Appelez-nous</a>
         </div>
       </div>
 
-      <!-- Vente directe -->
-      <div class="rounded-2xl border border-border bg-card p-8 shadow-sm">
-        <div class="mb-6 flex items-center gap-3">
-          <div class="flex h-12 w-12 items-center justify-center rounded-full bg-accent/10">
-            <svg class="h-6 w-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+      <div class="reveal card flex flex-col overflow-hidden lg:col-span-7" style="--i: 2">
+        <div class="relative min-h-80 flex-1 bg-sage-tint">
+          <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-sage-ink" aria-hidden="true">
+            <svg class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"></path>
             </svg>
+            <p class="font-medium">{SITE_CONFIG.address}, <span class="whitespace-nowrap">{SITE_CONFIG.city}</span></p>
           </div>
-          <h3 class="font-serif text-xl font-bold text-foreground">Vente directe</h3>
+          <iframe
+            src={mapEmbed}
+            class="absolute inset-0 h-full w-full border-0"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            allowfullscreen
+            title={`Carte Google Maps : ${SITE_CONFIG.name}, ${SITE_CONFIG.address}, ${SITE_CONFIG.city}`}
+          ></iframe>
         </div>
-        <p class="text-muted leading-relaxed">
-          Passez nous voir directement ! Nous vous accueillons sur rendez-vous pour vous faire découvrir nos miels et gourmandises.
-        </p>
-        <div class="mt-6 space-y-3">
-          <div class="flex items-start gap-3">
-            <svg class="mt-0.5 h-5 w-5 shrink-0 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-            </svg>
-            <p class="text-sm text-foreground">
-              {SITE_CONFIG.address}<br />
-              {SITE_CONFIG.city}
-            </p>
-          </div>
-          <div class="flex items-center gap-3">
-            <svg class="h-5 w-5 shrink-0 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
-            </svg>
-            <a
-              href={`tel:${SITE_CONFIG.phone.replace(/\s/g, '')}`}
-              class="text-sm font-semibold text-primary hover:underline"
-            >
-              {SITE_CONFIG.phone}
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-line p-5 sm:px-6">
+          <p class="text-[0.9375rem] text-ink">
+            <span class="font-semibold">{SITE_CONFIG.address}</span>, <span class="whitespace-nowrap">{SITE_CONFIG.city}</span>
+          </p>
+          <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <a href={directionsLink} target="_blank" rel="noopener" class="btn btn-honey btn-sm">
+              Itinéraire<span class="sr-only"> (nouvel onglet)</span>
+            </a>
+            <a href={mapLink} target="_blank" rel="noopener" class="btn btn-outline btn-sm">
+              Ouvrir dans Google Maps<span class="sr-only"> (nouvel onglet)</span>
             </a>
           </div>
         </div>
-        <a
-          href={`tel:${SITE_CONFIG.phone.replace(/\s/g, '')}`}
-          class="mt-8 block rounded-full bg-primary px-6 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-        >
-          Appelez-nous
-        </a>
-      </div>
-    </div>
-
-    <!-- Carte -->
-    <div class="scroll-reveal mt-8">
-      <div class="overflow-hidden rounded-2xl border border-border shadow-sm">
-        <iframe
-          src="https://www.google.com/maps?q=3+place+de+l%27%C3%89glise,+02330+Cond%C3%A9-en-Brie,+France&output=embed"
-          width="100%"
-          height="350"
-          style="border:0;"
-          allowfullscreen=""
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-          title="Le Rucher de la Gravière — 3 place de l'Église, Condé-en-Brie"
-        ></iframe>
       </div>
     </div>
   </div>

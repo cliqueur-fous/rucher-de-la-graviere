@@ -1,0 +1,33 @@
+---
+import { MARKETS, SITE_CONFIG } from '@/lib/constants';
+import { formatMarketDate, getNextMarketDate, isMarketSeason } from '@/lib/market';
+
+const now = new Date();
+const inSeason = isMarketSeason(now);
+const date = formatMarketDate(getNextMarketDate(now), !inSeason);
+---
+
+<aside id="market-banner" aria-label="Marchés" class="bg-ink text-cream">
+  <p class="container-site py-2.5 text-center text-[0.8125rem] leading-5">
+    <span data-season="in" hidden={!inSeason}>
+      Prochain marché&nbsp;: <strong class="font-semibold text-honey-light" data-market-date>{date}</strong> à {MARKETS[0].location}
+    </span>
+    <span data-season="off" hidden={inSeason}>
+      La saison des marchés est terminée, reprise le <strong class="font-semibold text-honey-light" data-market-date>{date}</strong>.
+      Vente directe sur rendez-vous au <a href={SITE_CONFIG.phoneHref} class="whitespace-nowrap font-semibold underline decoration-honey-light/60 underline-offset-2 hover:decoration-honey-light">{SITE_CONFIG.phone}</a>.
+    </span>
+  </p>
+</aside>
+
+<script>
+  // La page est pré-rendue : on recalcule avec la date du visiteur.
+  import { formatMarketDate, getNextMarketDate, isMarketSeason } from '@/lib/market';
+
+  const now = new Date();
+  const inSeason = isMarketSeason(now);
+  const date = formatMarketDate(getNextMarketDate(now), !inSeason);
+  document.querySelectorAll<HTMLElement>('#market-banner [data-season]').forEach((el) => {
+    el.hidden = (el.dataset.season === 'in') !== inSeason;
+  });
+  document.querySelectorAll('#market-banner [data-market-date]').forEach((el) => (el.textContent = date));
+</script>

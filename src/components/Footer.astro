@@ -1,41 +1,46 @@
 ---
-import { SITE_CONFIG } from '@/lib/constants';
+import { NAV_LINKS, SITE_CONFIG } from '@/lib/constants';
+import LogoMark from '@/components/LogoMark.astro';
 ---
 
-<footer class="border-t border-border bg-secondary py-12">
-  <div class="mx-auto max-w-6xl px-4">
-    <div class="grid gap-8 md:grid-cols-3">
-      <!-- Brand -->
-      <div>
-        <p class="font-serif text-lg font-bold text-foreground">{SITE_CONFIG.name}</p>
-        <p class="mt-2 text-sm text-muted">{SITE_CONFIG.tagline}</p>
-      </div>
-
-      <!-- Contact -->
-      <div>
-        <p class="text-sm font-semibold text-foreground">Contact</p>
-        <p class="mt-2 text-sm text-muted">
-          <a href={`tel:${SITE_CONFIG.phone.replace(/\s/g, '')}`} class="hover:text-primary">
-            {SITE_CONFIG.phone}
-          </a>
-        </p>
-        <p class="mt-1 text-sm text-muted">
-          {SITE_CONFIG.address}<br />
-          {SITE_CONFIG.city}
-        </p>
-      </div>
-
-      <!-- Legal -->
-      <div>
-        <p class="text-sm font-semibold text-foreground">Informations</p>
-        <a href="/mentions-legales" class="mt-2 block text-sm text-muted hover:text-primary">
-          Mentions légales
-        </a>
-      </div>
+<footer class="bg-ink text-cream">
+  <div class="container-site grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:py-16">
+    <div>
+      <a href="/" class="inline-flex items-center gap-2.5 rounded-md">
+        <LogoMark class="h-8 w-8 shrink-0" />
+        <span class="font-serif text-xl font-semibold">{SITE_CONFIG.name}</span>
+      </a>
+      <p class="mt-4 max-w-xs text-[0.9375rem] text-cream-muted">{SITE_CONFIG.tagline}</p>
     </div>
 
-    <div class="mt-8 border-t border-border pt-6 text-center text-xs text-muted">
-      © {new Date().getFullYear()} {SITE_CONFIG.name} — {SITE_CONFIG.address}, {SITE_CONFIG.city}
+    <nav aria-label="Plan du site">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-honey-light">Le rucher</p>
+      <ul class="mt-4 space-y-2.5 text-[0.9375rem]">
+        {NAV_LINKS.map((link) => <li><a href={link.href} class="text-cream-muted transition-colors hover:text-cream">{link.label}</a></li>)}
+      </ul>
+    </nav>
+
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-honey-light">Contact</p>
+      <ul class="mt-4 space-y-2.5 text-[0.9375rem] text-cream-muted">
+        <li><a href={SITE_CONFIG.phoneHref} class="font-semibold text-cream hover:underline">{SITE_CONFIG.phone}</a></li>
+        <li>
+          <address class="not-italic">{SITE_CONFIG.address}<br />{SITE_CONFIG.city}</address>
+        </li>
+      </ul>
     </div>
+
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-honey-light">Informations</p>
+      <ul class="mt-4 text-[0.9375rem]">
+        <li><a href="/mentions-legales" class="text-cream-muted transition-colors hover:text-cream">Mentions légales</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="border-t border-white/10">
+    <p class="container-site py-6 text-[0.8125rem] text-cream-muted">
+      © {new Date().getFullYear()} {SITE_CONFIG.name} · {SITE_CONFIG.address}, {SITE_CONFIG.city}
+    </p>
   </div>
 </footer>

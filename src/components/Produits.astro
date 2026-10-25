@@ -1,55 +1,110 @@
 ---
-import { PRODUCTS } from '@/lib/constants';
+import { Picture } from 'astro:assets';
+import { PRODUCTS, MARKETS, SITE_CONFIG } from '@/lib/constants';
+import { photo } from '@/lib/images';
+
+const CATEGORY = {
+  miel: { label: 'Miel', art: 'from-[#f8e7bc] to-[#edc56b]', ink: 'text-honey-ink' },
+  gourmandise: { label: 'Gourmandise', art: 'from-[#eef0e4] to-[#d3dcc0]', ink: 'text-sage-ink' },
+} as const;
 ---
 
-<section id="produits" class="bg-secondary py-24">
-  <div class="mx-auto max-w-6xl px-4">
-    <div class="scroll-reveal mb-16 text-center">
-      <p class="text-sm font-medium uppercase tracking-widest text-primary">Du rucher à votre table</p>
-      <h2 class="mt-3 font-serif text-4xl font-bold text-foreground">Nos produits</h2>
-      <p class="mx-auto mt-4 max-w-2xl text-muted">
+<section id="produits" class="section bg-sand" aria-labelledby="produits-title">
+  <div class="container-site">
+    <div class="reveal mx-auto max-w-2xl text-center">
+      <p class="eyebrow">Du rucher à votre table</p>
+      <h2 id="produits-title" class="section-title">Nos produits</h2>
+      <p class="mt-5 text-[1.0625rem] leading-relaxed text-muted">
         Tous nos miels sont récoltés et mis en pot artisanalement. Nos gourmandises sont préparées avec notre propre miel.
       </p>
     </div>
 
-    <div class="scroll-reveal grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {PRODUCTS.map((product, i) => (
-        <div class={`stagger-item overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md`}>
-          <div class="aspect-[4/3] overflow-hidden">
-            <img
-              src={product.image}
-              alt={product.name}
-              class="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-              loading="lazy"
-            />
-          </div>
-          <div class="p-6">
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="font-serif text-lg font-bold text-foreground">{product.name}</h3>
-              <span class={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                product.category === 'miel'
-                  ? 'bg-primary/10 text-primary'
-                  : 'bg-accent/10 text-accent'
-              }`}>
-                {product.category === 'miel' ? 'Miel' : 'Gourmandise'}
-              </span>
-            </div>
-            <p class="mt-2 text-sm text-muted">{product.description}</p>
-            {product.composition && (
-              <p class="mt-2 rounded-lg bg-secondary/50 px-3 py-2 text-xs text-muted/80">
-                <span class="font-semibold text-muted">Composition :</span> {product.composition}
-              </p>
-            )}
-            <div class="mt-4 flex flex-wrap gap-2">
-              {product.prices.map((p) => (
-                <span class="rounded-lg bg-secondary px-3 py-1.5 text-sm font-semibold text-foreground">
-                  {p.size} — {p.price}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      ))}
+    <ul class="mt-14 grid gap-6 sm:grid-cols-2 lg:mt-16 lg:grid-cols-3">
+      {
+        PRODUCTS.map((product, i) => {
+          const category = CATEGORY[product.category];
+          return (
+            <li class="reveal" style={`--i: ${i % 3}`}>
+              <article class="card group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-lift">
+                <div class="relative aspect-[16/10] overflow-hidden sm:aspect-[4/3]">
+                  {product.image ? (
+                    <Picture
+                      src={photo(product.image)}
+                      width={1200}
+                      height={900}
+                      fit="cover"
+                      widths={[400, 600, 800]}
+                      sizes="(min-width: 1024px) 368px, (min-width: 640px) calc(50vw - 36px), calc(100vw - 32px)"
+                      formats={['avif', 'webp']}
+                      alt={product.name}
+                      loading="lazy"
+                      class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div class={`relative flex h-full items-center justify-center bg-linear-to-br ${category.art}`}>
+                      <div class="honeycomb absolute inset-0 opacity-50" aria-hidden="true" />
+                      <svg class={`relative h-24 w-24 drop-shadow-sm ${category.ink}`} viewBox="0 0 96 96" aria-hidden="true">
+                        <path d="M48 4l38.1 22v44L48 92 9.9 70V26z" fill="var(--color-card)" fill-opacity="0.92" />
+                        <g transform="translate(24 24)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          {product.category === 'miel' ? (
+                            <>
+                              <rect x="15" y="7" width="18" height="6" rx="1.5" />
+                              <path d="M13 13h22a2 2 0 0 1 2 2v21a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5V15a2 2 0 0 1 2-2z" />
+                              <path d="M24 21l5.2 3v6L24 33l-5.2-3v-6z" />
+                            </>
+                          ) : (
+                            <>
+                              <circle cx="24" cy="15.5" r="3.5" />
+                              <path d="M22.5 12.5l-2.5-4M25.5 12.5l2.5-4" />
+                              <ellipse cx="16.5" cy="20" rx="6.5" ry="4" transform="rotate(25 16.5 20)" />
+                              <ellipse cx="31.5" cy="20" rx="6.5" ry="4" transform="rotate(-25 31.5 20)" />
+                              <ellipse cx="24" cy="29" rx="7" ry="9.5" />
+                              <path d="M17.3 26.5h13.4M17.4 32h13.2" />
+                            </>
+                          )}
+                        </g>
+                      </svg>
+                    </div>
+                  )}
+                  <span class="chip absolute left-4 top-4">{category.label}</span>
+                </div>
+
+                <div class="flex flex-1 flex-col p-6 sm:p-7">
+                  <h3 class="text-[1.375rem] font-semibold leading-snug">{product.name}</h3>
+                  <p class="mt-2.5 text-[0.9375rem] leading-relaxed text-muted">{product.description}</p>
+                  {product.composition && (
+                    <p class="mt-4 rounded-xl bg-sand/70 px-4 py-3 text-[0.8125rem] leading-relaxed text-muted">
+                      <span class="font-semibold text-ink-soft">Composition&nbsp;:</span> {product.composition}
+                    </p>
+                  )}
+                  <ul class="mt-auto flex flex-wrap gap-2 pt-6" aria-label="Formats et prix">
+                    {product.prices.map((p) => (
+                      <li class="inline-flex items-baseline gap-2 rounded-full border border-line bg-cream px-4 py-1.5 text-sm whitespace-nowrap">
+                        <span class="text-muted">{p.size}</span>
+                        <span class="font-semibold text-ink">{p.price}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            </li>
+          );
+        })
+      }
+    </ul>
+
+    <div class="reveal relative mt-14 overflow-hidden rounded-[1.75rem] bg-ink px-6 py-10 text-cream sm:px-10 lg:mt-16 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:px-14 lg:py-12">
+      <div class="honeycomb pointer-events-none absolute inset-y-0 right-0 w-2/3 opacity-[0.07] [mask-image:linear-gradient(to_left,black,transparent)]" aria-hidden="true"></div>
+      <div class="relative">
+        <p class="font-serif text-[1.75rem] font-semibold leading-tight sm:text-3xl">Envie de goûter&#8239;?</p>
+        <p class="mt-3 max-w-xl text-cream-muted">
+          Retrouvez-nous au marché de <span class="whitespace-nowrap">{MARKETS[0].location}</span> ou passez nous voir sur rendez-vous.
+        </p>
+      </div>
+      <div class="relative mt-7 flex flex-col gap-3 sm:flex-row lg:mt-0 lg:shrink-0">
+        <a href={SITE_CONFIG.phoneHref} class="btn btn-honey">Appeler le {SITE_CONFIG.phone}</a>
+        <a href="#trouver" class="btn btn-light">Nous trouver</a>
+      </div>
     </div>
   </div>
 </section>

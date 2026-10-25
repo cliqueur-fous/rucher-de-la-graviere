@@ -1,53 +1,76 @@
 ---
+import { getImage } from 'astro:assets';
 import { SITE_CONFIG } from '@/lib/constants';
+import { photo } from '@/lib/images';
+
+const src = photo('apiculteurs-verger.jpg');
+// Téléphone en portrait : recadrage vertical centré sur les apiculteurs.
+// Ailleurs : recadrage par la gauche, qui décale les apiculteurs à droite du titre.
+const portrait = { src, width: 608, height: 1080, fit: 'cover', widths: [420, 608] } as const;
+const landscape = { src, width: 1600, height: 1080, fit: 'cover', position: 'left', widths: [960, 1280, 1600] } as const;
+const [portraitAvif, portraitWebp, landscapeAvif, landscapeWebp, fallback] = await Promise.all([
+  getImage({ ...portrait, format: 'avif' }),
+  getImage({ ...portrait, format: 'webp' }),
+  getImage({ ...landscape, format: 'avif' }),
+  getImage({ ...landscape, format: 'webp' }),
+  getImage({ src, width: 1280, format: 'jpg' }),
+]);
+const phone = '(max-width: 639px) and (orientation: portrait)';
+const landscapeSizes = '(orientation: portrait) 148vh, 100vw';
 ---
 
-<section class="relative flex min-h-screen items-center justify-center overflow-hidden">
-  <!-- Background image -->
-  <div class="absolute inset-0">
+<section class="hero relative isolate -mt-(--header-h) flex items-end overflow-hidden bg-ink text-white" aria-labelledby="hero-title">
+  <picture>
+    <source media={phone} type="image/avif" srcset={portraitAvif.srcSet.attribute} sizes="60vh" />
+    <source media={phone} type="image/webp" srcset={portraitWebp.srcSet.attribute} sizes="60vh" />
+    <source type="image/avif" srcset={landscapeAvif.srcSet.attribute} sizes={landscapeSizes} />
+    <source type="image/webp" srcset={landscapeWebp.srcSet.attribute} sizes={landscapeSizes} />
     <img
-      src="/images/apiculteurs-verger.jpg"
+      src={fallback.src}
       alt="Apiculteurs du Rucher de la Gravière dans le verger"
-      class="h-full w-full object-cover"
+      width={src.width}
+      height={src.height}
       loading="eager"
+      fetchpriority="high"
+      decoding="async"
+      class="absolute inset-0 -z-20 h-full w-full object-cover"
     />
-    <div class="absolute inset-0 bg-gradient-to-b from-foreground/60 via-foreground/50 to-foreground/70" />
-  </div>
+  </picture>
+  <div class="hero-scrim absolute inset-0 -z-10" aria-hidden="true"></div>
 
-  <!-- Content -->
-  <div class="relative z-10 mx-auto max-w-4xl px-4 text-center">
-    <p class="text-sm font-medium uppercase tracking-[0.2em] text-primary-light">
-      Apiculteurs à Condé-en-Brie
-    </p>
-
-    <h1 class="mt-4 font-serif text-5xl font-bold leading-tight text-white sm:text-6xl lg:text-7xl">
-      {SITE_CONFIG.name}
-    </h1>
-
-    <p class="mt-6 text-lg text-white/80 sm:text-xl">
-      Récolté avec passion, au cœur de l'Aisne
-    </p>
-
-    <div class="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-      <a
-        href="#produits"
-        class="rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-primary/90 hover:shadow-xl"
-      >
-        Découvrir nos produits
-      </a>
-      <a
-        href="#trouver"
-        class="rounded-full border-2 border-white/40 px-8 py-3.5 text-sm font-semibold text-white transition-all hover:border-white hover:bg-white/10"
-      >
-        Nous trouver
-      </a>
+  <div class="container-site pb-14 pt-40 sm:pb-20 lg:pb-24">
+    <div class="max-w-2xl">
+      <p class="eyebrow text-honey-light">Apiculteurs à Condé-en-Brie</p>
+      <h1 id="hero-title" class="hero-title mt-5 text-[2.875rem] font-semibold leading-[1.04] tracking-[-0.015em] sm:text-6xl lg:text-[4.25rem] xl:text-[4.75rem]">
+        {SITE_CONFIG.name}
+      </h1>
+      <p class="mt-5 max-w-xl text-lg text-white/90 sm:text-xl">Récolté avec passion, au cœur de l’Aisne</p>
+      <div class="mt-9 flex flex-col gap-3 sm:flex-row">
+        <a href="#produits" class="btn btn-honey">Découvrir nos produits</a>
+        <a href="#trouver" class="btn btn-light">Nous trouver</a>
+      </div>
     </div>
   </div>
-
-  <!-- Scroll indicator -->
-  <div class="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce">
-    <svg class="h-6 w-6 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-    </svg>
-  </div>
 </section>
+
+<style>
+  .hero {
+    min-height: max(34rem, calc(100svh - 2.75rem));
+  }
+  .hero-title {
+    text-shadow: 0 2px 18px rgb(20 14 10 / 0.35);
+  }
+  .hero-scrim {
+    background:
+      linear-gradient(to bottom, rgb(20 14 10 / 0.72), rgb(20 14 10 / 0.3) 7rem, transparent 12rem),
+      linear-gradient(to top, rgb(20 14 10 / 0.94), rgb(20 14 10 / 0.82) 45%, rgb(20 14 10 / 0.45) 62%, transparent 80%);
+  }
+  @media (min-width: 1024px) {
+    .hero-scrim {
+      background:
+        linear-gradient(to bottom, rgb(20 14 10 / 0.75), rgb(20 14 10 / 0.45) 5rem, transparent 12rem),
+        linear-gradient(to right, rgb(20 14 10 / 0.78), rgb(20 14 10 / 0.45) 34%, transparent 60%),
+        linear-gradient(to top, rgb(20 14 10 / 0.65), transparent 50%);
+    }
+  }
+</style>

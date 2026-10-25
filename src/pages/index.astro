@@ -5,9 +5,12 @@ import Histoire from '@/components/Histoire.astro';
 import Produits from '@/components/Produits.astro';
 import Galerie from '@/components/Galerie.astro';
 import OuNousTrouver from '@/components/OuNousTrouver.astro';
+
+// Pré-rendue pour que les images soient optimisées à la build (le bandeau marché se recalcule côté visiteur).
+export const prerender = true;
 ---
 
-<BaseLayout>
+<BaseLayout overlayHeader>
   <Hero />
   <Histoire />
   <Produits />

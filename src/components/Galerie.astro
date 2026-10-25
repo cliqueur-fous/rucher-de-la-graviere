@@ -1,27 +1,157 @@
 ---
+import { Picture, getImage } from 'astro:assets';
 import { GALLERY_IMAGES } from '@/lib/constants';
+import { photo } from '@/lib/images';
+
+// Version agrandie pour la visionneuse : 1600 px au plus sur le grand côté.
+const items = await Promise.all(
+  GALLERY_IMAGES.map(async (item) => {
+    const src = photo(item.file);
+    const scale = Math.min(1, 1600 / Math.max(src.width, src.height));
+    const full = await getImage({ src, width: Math.round(src.width * scale), format: 'webp' });
+    return { ...item, src, full: full.src };
+  }),
+);
 ---
 
-<section id="galerie" class="py-24">
-  <div class="mx-auto max-w-6xl px-4">
-    <div class="scroll-reveal mb-16 text-center">
-      <p class="text-sm font-medium uppercase tracking-widest text-primary">En images</p>
-      <h2 class="mt-3 font-serif text-4xl font-bold text-foreground">Galerie</h2>
+<section id="galerie" class="section" aria-labelledby="galerie-title">
+  <div class="container-site">
+    <div class="reveal mx-auto max-w-2xl text-center">
+      <p class="eyebrow">En images</p>
+      <h2 id="galerie-title" class="section-title">Galerie</h2>
     </div>
 
-    <div class="scroll-reveal grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {GALLERY_IMAGES.map((img, i) => (
-        <div class={`stagger-item overflow-hidden rounded-xl shadow-sm ${
-          i === 0 ? 'sm:col-span-2 sm:row-span-2' : ''
-        }`}>
-          <img
-            src={img.src}
-            alt={img.alt}
-            class="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-            loading="lazy"
-          />
-        </div>
-      ))}
+    <div class="gallery mt-14 lg:mt-16">
+      <ul class="gallery-grid">
+        {
+          items.map((item, i) => (
+            <li class:list={['reveal', item.wide && 'col-span-2']} style={`--i: ${i % 4}`}>
+              <a
+                href={item.full}
+                class="group relative block h-full overflow-hidden rounded-2xl bg-sand"
+                data-lightbox
+                data-alt={item.alt}
+                aria-haspopup="dialog"
+              >
+                <Picture
+                  src={item.src}
+                  width={item.wide ? 1200 : 600}
+                  height={600}
+                  fit="cover"
+                  position={item.position}
+                  widths={item.wide ? [600, 900, 1200] : [300, 450, 600]}
+                  sizes={item.wide ? '(min-width: 1024px) 570px, calc(100vw - 32px)' : '(min-width: 1024px) 280px, calc(50vw - 21px)'}
+                  formats={['avif', 'webp']}
+                  alt={item.alt}
+                  loading="lazy"
+                  class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                />
+                <span
+                  class="pointer-events-none absolute inset-x-0 bottom-0 hidden bg-linear-to-t from-ink/80 to-transparent px-4 pb-3 pt-12 text-sm font-medium text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 lg:block"
+                  aria-hidden="true"
+                >
+                  {item.alt}
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
     </div>
   </div>
+
+  <dialog id="lightbox" aria-label="Photo agrandie" class="m-0 h-full max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 text-white backdrop:bg-[rgb(18_13_9/0.94)]">
+    <div class="relative flex h-full flex-col">
+      <div class="flex items-center justify-between px-4 py-3 sm:px-6">
+        <p id="lightbox-count" class="text-sm tabular-nums text-white/75"></p>
+        <button type="button" class="lightbox-btn" data-lightbox-close aria-label="Fermer">
+          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <figure class="flex min-h-0 flex-1 flex-col items-center justify-center px-4 sm:px-24">
+        <img id="lightbox-img" alt="" class="max-h-[calc(100svh-11rem)] max-w-full rounded-lg object-contain shadow-2xl sm:max-h-[calc(100svh-8rem)]" />
+        <figcaption id="lightbox-caption" class="mt-4 max-w-xl text-center text-sm text-white/85"></figcaption>
+      </figure>
+      <div class="flex justify-center gap-4 pb-6 pt-4 sm:pb-0 sm:pt-0">
+        <button type="button" class="lightbox-btn sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2" data-lightbox-prev aria-label="Photo précédente">
+          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+          </svg>
+        </button>
+        <button type="button" class="lightbox-btn sm:absolute sm:right-6 sm:top-1/2 sm:-translate-y-1/2" data-lightbox-next aria-label="Photo suivante">
+          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </dialog>
 </section>
+
+<style>
+  .lightbox-btn {
+    display: flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.1);
+    transition: background-color 0.2s;
+  }
+  .lightbox-btn:hover {
+    background: rgb(255 255 255 / 0.22);
+  }
+</style>
+
+<script>
+  const dialog = document.getElementById('lightbox') as HTMLDialogElement;
+  const img = document.getElementById('lightbox-img') as HTMLImageElement;
+  const caption = document.getElementById('lightbox-caption')!;
+  const count = document.getElementById('lightbox-count')!;
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[data-lightbox]'));
+  let index = 0;
+  let opener: HTMLElement | null = null;
+
+  const show = (i: number) => {
+    index = (i + links.length) % links.length;
+    const link = links[index];
+    img.src = link.href;
+    img.alt = link.dataset.alt ?? '';
+    caption.textContent = link.dataset.alt ?? '';
+    count.textContent = `${index + 1} / ${links.length}`;
+  };
+
+  links.forEach((link, i) =>
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      opener = link;
+      show(i);
+      dialog.showModal();
+    }),
+  );
+  dialog.querySelector('[data-lightbox-close]')!.addEventListener('click', () => dialog.close());
+  dialog.querySelector('[data-lightbox-prev]')!.addEventListener('click', () => show(index - 1));
+  dialog.querySelector('[data-lightbox-next]')!.addEventListener('click', () => show(index + 1));
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') show(index - 1);
+    else if (e.key === 'ArrowRight') show(index + 1);
+  });
+  // Un clic à côté de la photo ferme la visionneuse ; Échap est géré par <dialog>.
+  dialog.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest('img, button, figcaption')) dialog.close();
+  });
+  dialog.addEventListener('close', () => opener?.focus());
+
+  // Balayage horizontal sur écran tactile
+  let touchX: number | null = null;
+  dialog.addEventListener('touchstart', (e) => (touchX = e.touches[0].clientX), { passive: true });
+  dialog.addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
+    touchX = null;
+  });
+</script>

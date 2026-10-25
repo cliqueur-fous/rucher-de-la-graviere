@@ -1,115 +1,130 @@
 ---
 import { NAV_LINKS, SITE_CONFIG } from '@/lib/constants';
+import LogoMark from '@/components/LogoMark.astro';
+
+interface Props {
+  /** Transparent et en texte clair sur la photo d'ouverture, plein une fois la page défilée */
+  overlay?: boolean;
+}
+
+const { overlay = false } = Astro.props;
 ---
 
-<header id="header" class="fixed z-50 w-full transition-all duration-300" style="top: var(--banner-height, 40px);">
-  <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-    <a href="/" class="font-serif text-xl font-bold text-foreground transition-colors hover:text-primary">
-      {SITE_CONFIG.name}
+<header
+  id="site-header"
+  class="group/header sticky top-0 z-50 border-b border-transparent text-ink transition-[background-color,border-color,box-shadow,color] duration-300 data-[state=overlay]:text-white data-[state=solid]:border-line data-[state=solid]:bg-cream/95 data-[state=solid]:shadow-[0_6px_20px_-14px_rgb(43_31_22/0.35)] data-[state=solid]:backdrop-blur-md"
+  data-overlay={overlay ? '' : undefined}
+  data-state={overlay ? 'overlay' : 'solid'}
+>
+  <div class="container-site flex h-(--header-h) items-center gap-6">
+    <a href="/" class="flex shrink-0 items-center gap-2.5 rounded-md" aria-label={`${SITE_CONFIG.name}, accueil`}>
+      <LogoMark class="h-8 w-8 shrink-0" />
+      <span class="font-serif text-[1.1875rem] font-semibold tracking-[-0.01em] whitespace-nowrap">{SITE_CONFIG.name}</span>
     </a>
 
-    <!-- Desktop nav -->
-    <nav class="hidden items-center gap-8 md:flex">
-      {NAV_LINKS.map((link) => (
-        <a
-          href={link.href}
-          class="text-sm font-medium text-muted transition-colors hover:text-primary"
-        >
-          {link.label}
-        </a>
-      ))}
-      <a
-        href={`tel:${SITE_CONFIG.phone.replace(/\s/g, '')}`}
-        class="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-      >
-        {SITE_CONFIG.phone}
-      </a>
+    <nav aria-label="Navigation principale" class="ml-auto hidden lg:block">
+      <ul class="flex items-center gap-8">
+        {
+          NAV_LINKS.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class="relative py-2 text-[0.9375rem] font-medium after:absolute after:inset-x-0 after:bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:after:scale-x-100"
+              >
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
     </nav>
+    <a href={SITE_CONFIG.phoneHref} class="btn btn-honey btn-sm hidden lg:inline-flex">
+      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5.5A2.5 2.5 0 015.5 3h1.6a1 1 0 01.97.76l.9 3.6a1 1 0 01-.4 1.06l-1.5 1a11 11 0 006.5 6.5l1-1.5a1 1 0 011.06-.4l3.6.9a1 1 0 01.77.97v1.6a2.5 2.5 0 01-2.5 2.5h-1C9.6 21 3 14.4 3 6.5v-1z"></path>
+      </svg>
+      {SITE_CONFIG.phone}
+    </a>
 
-    <!-- Mobile hamburger -->
     <button
-      id="mobile-toggle"
-      class="flex flex-col gap-1.5 md:hidden"
+      id="menu-toggle"
+      type="button"
+      class="-mr-2 ml-auto flex h-11 w-11 items-center justify-center rounded-full lg:hidden"
+      aria-expanded="false"
+      aria-controls="mobile-menu"
       aria-label="Ouvrir le menu"
     >
-      <span class="block h-0.5 w-6 bg-foreground transition-all duration-300" id="bar1"></span>
-      <span class="block h-0.5 w-6 bg-foreground transition-all duration-300" id="bar2"></span>
-      <span class="block h-0.5 w-6 bg-foreground transition-all duration-300" id="bar3"></span>
+      <span class="relative block h-3.5 w-6" aria-hidden="true">
+        <span class="absolute left-0 top-0 h-0.5 w-6 rounded bg-current transition-transform duration-300 group-data-[menu=open]/header:translate-y-1.5 group-data-[menu=open]/header:rotate-45"></span>
+        <span class="absolute left-0 top-1.5 h-0.5 w-6 rounded bg-current transition-opacity duration-300 group-data-[menu=open]/header:opacity-0"></span>
+        <span class="absolute left-0 top-3 h-0.5 w-6 rounded bg-current transition-transform duration-300 group-data-[menu=open]/header:-translate-y-1.5 group-data-[menu=open]/header:-rotate-45"></span>
+      </span>
     </button>
   </div>
 
-  <!-- Mobile menu -->
-  <div id="mobile-menu" class="hidden border-t border-border bg-background/95 backdrop-blur-md md:hidden">
-    <nav class="mx-auto flex max-w-6xl flex-col px-4 py-4">
-      {NAV_LINKS.map((link) => (
-        <a
-          href={link.href}
-          class="mobile-link py-3 text-base font-medium text-foreground transition-colors hover:text-primary"
-        >
-          {link.label}
-        </a>
-      ))}
-      <a
-        href={`tel:${SITE_CONFIG.phone.replace(/\s/g, '')}`}
-        class="mt-3 rounded-full bg-primary px-4 py-2.5 text-center text-sm font-semibold text-white"
-      >
-        Appeler : {SITE_CONFIG.phone}
+  <div id="mobile-menu" class="absolute inset-x-0 top-full border-t border-line bg-cream text-ink shadow-lift lg:hidden" hidden>
+    <nav aria-label="Menu" class="container-site pb-6 pt-2">
+      <ul class="divide-y divide-line">
+        {
+          NAV_LINKS.map((link) => (
+            <li>
+              <a href={link.href} class="flex items-center justify-between py-4 font-serif text-xl">
+                {link.label}
+                <svg class="h-5 w-5 text-honey-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <a href={SITE_CONFIG.phoneHref} class="btn btn-honey mt-4 w-full">
+        Appeler le {SITE_CONFIG.phone}
       </a>
     </nav>
   </div>
 </header>
 
 <script>
-  const header = document.getElementById('header')!;
-  const banner = document.getElementById('market-banner');
-  const toggle = document.getElementById('mobile-toggle')!;
+  const header = document.getElementById('site-header')!;
+  const toggle = document.getElementById('menu-toggle')!;
   const menu = document.getElementById('mobile-menu')!;
-  const bar1 = document.getElementById('bar1')!;
-  const bar2 = document.getElementById('bar2')!;
-  const bar3 = document.getElementById('bar3')!;
+  const banner = document.getElementById('market-banner');
+  const overlay = header.hasAttribute('data-overlay');
   let open = false;
 
-  // Position header below banner + solid background on scroll
-  const updateHeader = () => {
-    const bannerH = banner ? banner.offsetHeight : 0;
-    const scrolled = window.scrollY > 50;
-    if (scrolled) {
-      header.style.top = '0px';
-      if (banner) banner.style.transform = `translateY(-${bannerH}px)`;
-    } else {
-      header.style.top = `${bannerH}px`;
-      if (banner) banner.style.transform = '';
-    }
-    if (scrolled || open) {
-      header.classList.add('bg-background/95', 'backdrop-blur-md', 'shadow-sm');
-    } else {
-      header.classList.remove('bg-background/95', 'backdrop-blur-md', 'shadow-sm');
-    }
+  // Sur la photo d'ouverture : transparent tant que l'en-tête n'est pas collé en haut.
+  const updateState = () => {
+    const stuck = window.scrollY > (banner?.offsetHeight ?? 0) + 8;
+    header.dataset.state = !overlay || open || stuck ? 'solid' : 'overlay';
   };
 
-  window.addEventListener('scroll', updateHeader, { passive: true });
-  window.addEventListener('resize', updateHeader, { passive: true });
-  updateHeader();
+  const setOpen = (value: boolean, returnFocus = false) => {
+    open = value;
+    menu.hidden = !open;
+    header.dataset.menu = open ? 'open' : 'closed';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+    updateState();
+    if (open) menu.querySelector('a')?.focus();
+    else if (returnFocus) toggle.focus();
+  };
 
-  // Mobile toggle
-  toggle.addEventListener('click', () => {
-    open = !open;
-    menu.classList.toggle('hidden');
-    bar1.style.transform = open ? 'rotate(45deg) translate(4px, 4px)' : '';
-    bar2.style.opacity = open ? '0' : '1';
-    bar3.style.transform = open ? 'rotate(-45deg) translate(4px, -4px)' : '';
-    updateHeader();
+  toggle.addEventListener('click', () => setOpen(!open));
+  menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+  document.addEventListener('keydown', (e) => {
+    if (open && e.key === 'Escape') setOpen(false, true);
+  });
+  document.addEventListener('click', (e) => {
+    if (open && !header.contains(e.target as Node)) setOpen(false);
+  });
+  header.addEventListener('focusout', (e) => {
+    // Focus parti ailleurs au clavier ; les clics hors de l'en-tête sont gérés ci-dessus.
+    if (open && e.relatedTarget && !header.contains(e.relatedTarget as Node)) setOpen(false);
+  });
+  window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => {
+    if (e.matches && open) setOpen(false);
   });
 
-  // Close menu on link click
-  document.querySelectorAll('.mobile-link').forEach((link) => {
-    link.addEventListener('click', () => {
-      open = false;
-      menu.classList.add('hidden');
-      bar1.style.transform = '';
-      bar2.style.opacity = '1';
-      bar3.style.transform = '';
-      updateHeader();
-    });
-  });
+  window.addEventListener('scroll', updateState, { passive: true });
+  updateState();
 </script>

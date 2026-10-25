@@ -1,66 +1,69 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { SITE_CONFIG } from '@/lib/constants';
+
+export const prerender = true;
 ---
 
 <BaseLayout title="Mentions légales" description="Mentions légales du site Le Rucher de la Gravière">
-  <div class="mx-auto max-w-3xl px-4 py-32">
-    <h1 class="font-serif text-4xl font-bold text-foreground">Mentions légales</h1>
+  <div class="container-site max-w-3xl py-16 sm:py-24">
+    <p class="eyebrow">Informations</p>
+    <h1 class="section-title">Mentions légales</h1>
 
-    <div class="mt-12 space-y-10 text-sm text-muted leading-relaxed">
+    <div class="mt-12 space-y-10 text-[0.9375rem] leading-relaxed text-ink-soft">
       <section>
-        <h2 class="mb-3 text-lg font-semibold text-foreground">Éditeur du site</h2>
+        <h2 class="mb-3 font-sans text-lg font-semibold text-ink">Éditeur du site</h2>
         <p>
           {SITE_CONFIG.name}<br />
           {SITE_CONFIG.address}<br />
           {SITE_CONFIG.city}<br />
-          Tél : {SITE_CONFIG.phone}
+          Tél.&nbsp;: <a href={SITE_CONFIG.phoneHref} class="font-medium text-honey-ink underline-offset-4 hover:underline">{SITE_CONFIG.phone}</a>
         </p>
       </section>
 
       <section>
-        <h2 class="mb-3 text-lg font-semibold text-foreground">Hébergement</h2>
+        <h2 class="mb-3 font-sans text-lg font-semibold text-ink">Hébergement</h2>
         <p>
           Netcup GmbH<br />
           Daimlerstraße 25, 76185 Karlsruhe, Allemagne<br />
-          <a href="https://www.netcup.eu" class="text-primary hover:underline" target="_blank" rel="noopener">
+          <a href="https://www.netcup.eu" class="font-medium text-honey-ink underline-offset-4 hover:underline" target="_blank" rel="noopener">
             www.netcup.eu
           </a>
         </p>
       </section>
 
       <section>
-        <h2 class="mb-3 text-lg font-semibold text-foreground">Propriété intellectuelle</h2>
+        <h2 class="mb-3 font-sans text-lg font-semibold text-ink">Propriété intellectuelle</h2>
         <p>
-          L'ensemble du contenu de ce site (textes, images, photographies) est la propriété
+          L’ensemble du contenu de ce site (textes, images, photographies) est la propriété
           exclusive de {SITE_CONFIG.name}, sauf mention contraire. Toute reproduction,
           représentation ou diffusion, en tout ou partie, du contenu de ce site est interdite
-          sans l'autorisation préalable de l'éditeur.
+          sans l’autorisation préalable de l’éditeur.
         </p>
       </section>
 
       <section>
-        <h2 class="mb-3 text-lg font-semibold text-foreground">Données personnelles</h2>
+        <h2 class="mb-3 font-sans text-lg font-semibold text-ink">Données personnelles</h2>
         <p>
-          Ce site ne collecte aucune donnée personnelle. Aucun cookie n'est déposé.
-          Aucun outil de suivi ou d'analyse n'est utilisé.
+          Ce site ne collecte aucune donnée personnelle. Aucun cookie n’est déposé.
+          Aucun outil de suivi ou d’analyse n’est utilisé.
         </p>
       </section>
 
       <section>
-        <h2 class="mb-3 text-lg font-semibold text-foreground">Responsabilité</h2>
+        <h2 class="mb-3 font-sans text-lg font-semibold text-ink">Responsabilité</h2>
         <p>
           Les informations présentes sur ce site sont fournies à titre indicatif.
-          L'éditeur ne saurait être tenu responsable d'éventuelles erreurs ou omissions.
-          Les prix et disponibilités des produits sont susceptibles d'évoluer.
+          L’éditeur ne saurait être tenu responsable d’éventuelles erreurs ou omissions.
+          Les prix et disponibilités des produits sont susceptibles d’évoluer.
         </p>
       </section>
 
       <section>
-        <h2 class="mb-3 text-lg font-semibold text-foreground">Contact</h2>
+        <h2 class="mb-3 font-sans text-lg font-semibold text-ink">Contact</h2>
         <p>
           Pour toute question, contactez-nous par téléphone au
-          <a href={`tel:${SITE_CONFIG.phone.replace(/\s/g, '')}`} class="text-primary hover:underline">
+          <a href={SITE_CONFIG.phoneHref} class="font-medium text-honey-ink underline-offset-4 hover:underline">
             {SITE_CONFIG.phone}
           </a>
           ou rendez-vous directement au {SITE_CONFIG.address}, {SITE_CONFIG.city}.
@@ -69,7 +72,7 @@ import { SITE_CONFIG } from '@/lib/constants';
     </div>
 
     <div class="mt-12">
-      <a href="/" class="text-sm text-primary hover:underline">← Retour à l'accueil</a>
+      <a href="/" class="btn btn-outline btn-sm">← Retour à l’accueil</a>
     </div>
   </div>
 </BaseLayout>
