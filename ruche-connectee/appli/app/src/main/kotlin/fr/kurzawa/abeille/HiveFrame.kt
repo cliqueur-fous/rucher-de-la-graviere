@@ -11,26 +11,35 @@ data class HiveReading(
 data class Measure(val reading: HiveReading, val takenAt: Long)
 
 /**
- * Lit la ligne envoyée par le boîtier (`ruche_connect_e.ino`, fonction `Trame`) :
- * `poids/température/humidité/` suivie de `\r\n`. Le `/` final est toléré.
+ * Lit la ligne envoyée par le boîtier (`ruche_connect_e.ino`, fonction `envoyerMesure`) :
+ * `41.20kg/58.45%/20.11°C` suivie de `\r\n`. Chaque valeur est reconnue à son unité, pas à sa place.
  *
- * Le boîtier actuel envoie toujours `0.00` en température : `Get_Temp_humi` reçoit
- * la température par copie et ne la renvoie jamais. Un 0 exact est donc lu comme
- * « pas de température » plutôt qu'affiché comme 0 °C.
+ * Une ligne sans unités vient d'un ancien programme : `poids/température/humidité/`, où la
+ * température vaut toujours `0.00`. Un 0 exact y est lu comme « pas de température ».
  *
  * Renvoie null si la ligne n'a pas trois champs ou si aucun n'est un nombre.
  */
 fun parseHiveFrame(frame: String): HiveReading? {
     val fields = frame.trim().split('/').map { it.trim() }.dropLastWhile { it.isEmpty() }
     if (fields.size != 3) return null
-    val values = fields.map { it.replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite) }
-    if (values.all { it == null }) return null
-    return HiveReading(
-        weight = values[0],
-        temperature = values[1]?.takeUnless { it == 0.0 },
-        humidity = values[2],
-    )
+    val withUnits = fields[0].endsWith("kg")
+    val reading = if (withUnits) {
+        HiveReading(
+            weight = fields[0].removeSuffix("kg").toValue(),
+            temperature = fields.firstOrNull { it.endsWith("C") }?.trimEnd { !it.isDigit() }?.toValue(),
+            humidity = fields.firstOrNull { it.endsWith("%") }?.removeSuffix("%")?.toValue(),
+        )
+    } else {
+        HiveReading(
+            weight = fields[0].toValue(),
+            temperature = fields[1].toValue()?.takeUnless { it == 0.0 },
+            humidity = fields[2].toValue(),
+        )
+    }
+    return reading.takeUnless { it.weight == null && it.temperature == null && it.humidity == null }
 }
+
+private fun String.toValue(): Double? = trim().replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
 
 /** Recolle les paquets Bluetooth : le boîtier peut envoyer sa ligne en plusieurs morceaux. */
 class FrameAssembler {

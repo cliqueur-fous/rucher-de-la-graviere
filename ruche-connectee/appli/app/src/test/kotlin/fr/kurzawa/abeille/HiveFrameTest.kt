@@ -4,14 +4,38 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Lignes réelles du boîtier : `Trame()` de ruche_connect_e.ino écrit `poids/température/humidité/\r\n`. */
+/** Lignes du boîtier : avec unités (programme en service), sans unités (ancien programme). */
 class HiveFrameTest {
 
     private fun parse(frame: String): HiveReading? =
         parseHiveFrame(frame).also { println("parseHiveFrame(${frame.replace("\r", "\\r").replace("\n", "\\n")}) = $it") }
 
     @Test
-    fun `ligne du boitier actuel - temperature toujours a 0 lue comme absente`() {
+    fun `ligne relevee sur le boitier le 24 decembre 2026`() {
+        assertEquals(HiveReading(weight = -0.17, temperature = 20.32, humidity = 58.34), parse("-0.17kg/58.34%/20.32°C\r\n"))
+    }
+
+    @Test
+    fun `avec unites - zero degre et gel sont de vraies temperatures`() {
+        assertEquals(HiveReading(41.2, 0.0, 80.0), parse("41.20kg/80.00%/0.00°C"))
+        assertEquals(HiveReading(41.2, -3.5, 80.0), parse("41.20kg/80.00%/-3.50°C"))
+    }
+
+    @Test
+    fun `avec unites - le symbole degre lu octet par octet ne gene pas`() {
+        val line = FrameAssembler().append("41.20kg/58.45%/20.11°C\r\n".toByteArray(Charsets.UTF_8))
+        assertEquals(HiveReading(41.2, 20.11, 58.45), parse(line!!))
+    }
+
+    @Test
+    fun `avec unites - capteur muet donne une valeur absente`() {
+        assertEquals(HiveReading(41.2, null, null), parse("41.20kg/nan%/nan°C"))
+        assertEquals(HiveReading(null, 20.11, 58.45), parse("nankg/58.45%/20.11°C"))
+        assertNull(parse("nankg/nan%/nan°C"))
+    }
+
+    @Test
+    fun `ancien programme - temperature toujours a 0 lue comme absente`() {
         assertEquals(HiveReading(weight = 35.42, temperature = null, humidity = 54.31), parse("35.42/0.00/54.31/\r\n"))
     }
 

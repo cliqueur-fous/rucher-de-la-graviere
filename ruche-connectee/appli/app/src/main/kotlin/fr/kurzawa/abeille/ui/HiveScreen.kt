@@ -607,7 +607,7 @@ private fun DeviceSheet(state: HiveUiState, onDismiss: () -> Unit, onAction: (Hi
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             Text(
-                "Le boîtier s'appelle en général « HC-06 ». S'il n'est pas dans la liste, appairez-le d'abord " +
+                "Le boîtier s'appelle « ABEILLE ». S'il n'est pas dans la liste, appairez-le d'abord " +
                     "dans les réglages Bluetooth du téléphone (code 1234).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,

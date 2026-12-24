@@ -112,7 +112,8 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Pesée : le poids lu moins la correction du zéro, ajouté à l'historique déjà corrigé
      * (une nouvelle remise à zéro ne réécrit pas les anciennes pesées).
-     * Remise à zéro : le poids lu balance vide devient la correction ; il n'entre pas dans l'historique.
+     * Remise à zéro : le boîtier enregistre son zéro, et le poids qu'il lit ensuite (environ 0) devient
+     * la correction, ce qui efface l'ancienne ; il n'entre pas dans l'historique.
      */
     fun measure(kind: MeasureKind) {
         val current = connection ?: return
@@ -121,7 +122,7 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
         measureJob = viewModelScope.launch {
             _state.update { it.copy(running = RunningMeasure(kind, System.currentTimeMillis())) }
             try {
-                val reading = current.measure()
+                val reading = current.measure(if (kind == MeasureKind.Zero) ZERO_COMMAND else WEIGH_COMMAND)
                 val takenAt = System.currentTimeMillis()
                 when (kind) {
                     MeasureKind.Weigh -> {

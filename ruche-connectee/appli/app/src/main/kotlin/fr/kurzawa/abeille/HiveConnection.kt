@@ -14,14 +14,17 @@ import java.io.Closeable
 import java.io.IOException
 import java.util.UUID
 
-/** Port série Bluetooth standard (SPP), celui du module HC-06 du boîtier. */
+/** Port série Bluetooth standard (SPP), celui du module Bluetooth du boîtier. */
 private val SERIAL_PORT_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
-/** Le boîtier lance une mesure dès qu'il reçoit quelque chose ; on garde le mot de l'ancienne appli. */
-private val START_COMMAND = "start".toByteArray(Charsets.US_ASCII)
+/** Pèse et répond. Sans fin de ligne : le premier programme du boîtier n'accepte que ces cinq lettres. */
+const val WEIGH_COMMAND = "start"
 
-/** Le boîtier fait la moyenne de 1 000 pesées (`get_units(1000)`) : ~100 s avec un HX711 à 10 mesures/s. */
-const val MEASURE_TIMEOUT_MS = 150_000L
+/** Balance vide : le boîtier enregistre son zéro, puis pèse et répond comme pour une pesée. */
+const val ZERO_COMMAND = "zero"
+
+/** Une pesée prend 2 s, une remise à zéro 4 s ; 2 s de plus si le boîtier vient de s'allumer. */
+const val MEASURE_TIMEOUT_MS = 15_000L
 
 /** Silence après lequel une ligne sans fin de ligne est considérée comme complète. */
 private const val LINE_SILENCE_MS = 500L
@@ -52,15 +55,15 @@ class HiveConnection private constructor(
         }
     }
 
-    /** Demande une mesure et attend la ligne du boîtier. */
-    suspend fun measure(): HiveReading {
+    /** Envoie une commande ([WEIGH_COMMAND] ou [ZERO_COMMAND]) et attend la ligne du boîtier. */
+    suspend fun measure(command: String): HiveReading {
         // Une mesure annulée finit quand même par arriver : on jette ce qui traîne.
         do {
             val stale = packets.tryReceive()
         } while (stale.isSuccess)
         withContext(Dispatchers.IO) {
             try {
-                socket.outputStream.write(START_COMMAND)
+                socket.outputStream.write(command.toByteArray(Charsets.US_ASCII))
                 socket.outputStream.flush()
             } catch (_: IOException) {
                 throw HiveException(LINK_LOST)
