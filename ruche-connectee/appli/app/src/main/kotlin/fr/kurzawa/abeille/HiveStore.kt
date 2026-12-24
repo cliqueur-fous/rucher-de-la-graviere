@@ -26,6 +26,13 @@ class HiveStore(context: Context) {
 
     fun clearLastMeasure(address: String) = prefs.edit { remove("last_$address") }
 
+    /** Où reprendre le journal du boîtier à la prochaine connexion. */
+    fun syncMark(address: String): SyncMark? =
+        prefs.getString("sync_$address", null)?.let(::decodeSyncMark)
+
+    fun setSyncMark(address: String, mark: SyncMark) =
+        prefs.edit { putString("sync_$address", encodeSyncMark(mark)) }
+
     fun history(address: String): List<Measure> =
         decodeHistory(prefs.getString("history_$address", null).orEmpty())
 

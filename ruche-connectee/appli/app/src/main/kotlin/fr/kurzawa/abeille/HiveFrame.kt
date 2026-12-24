@@ -7,8 +7,8 @@ data class HiveReading(
     val humidity: Double?,
 )
 
-/** Une mesure et l'heure à laquelle elle a été reçue. */
-data class Measure(val reading: HiveReading, val takenAt: Long)
+/** Une mesure et son heure. Une tare remet le poids à 0 : la courbe repart d'elle. */
+data class Measure(val reading: HiveReading, val takenAt: Long, val tare: Boolean = false)
 
 /**
  * Lit la ligne envoyée par le boîtier (`ruche_connect_e.ino`, fonction `envoyerMesure`) :
@@ -55,12 +55,5 @@ class FrameAssembler {
             pending.delete(0, end + 1)
             if (line.isNotEmpty()) return line
         }
-    }
-
-    /** Renvoie ce qui reste quand le boîtier s'est tu sans finir sa ligne. */
-    fun flush(): String? {
-        val rest = pending.toString().trim()
-        pending.clear()
-        return rest.ifEmpty { null }
     }
 }

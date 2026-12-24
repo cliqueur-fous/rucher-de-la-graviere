@@ -1,20 +1,21 @@
 package fr.kurzawa.abeille
 
-/** Au-delà, les plus anciennes pesées sont oubliées : trois pesées par jour pendant un an. */
-const val HISTORY_LIMIT = 1_100
+/** Au-delà, les plus anciennes pesées sont oubliées : une par heure pendant un an. */
+const val HISTORY_LIMIT = 9_000
 
-/** Une mesure par ligne : `instant;poids;température;humidité`, champ vide pour une valeur absente. */
-fun encodeMeasure(measure: Measure): String = listOf(
+/** Une mesure par ligne : `instant;poids;température;humidité`, champ vide pour une valeur absente, `;tare` pour une tare. */
+fun encodeMeasure(measure: Measure): String = listOfNotNull(
     measure.takenAt.toString(),
     measure.reading.weight?.toString().orEmpty(),
     measure.reading.temperature?.toString().orEmpty(),
     measure.reading.humidity?.toString().orEmpty(),
+    "tare".takeIf { measure.tare },
 ).joinToString(";")
 
 /** Null si la ligne est abîmée. */
 fun decodeMeasure(line: String): Measure? {
     val fields = line.split(';')
-    if (fields.size != 4) return null
+    if (fields.size !in 4..5) return null
     val takenAt = fields[0].toLongOrNull() ?: return null
     return Measure(
         HiveReading(
@@ -23,6 +24,7 @@ fun decodeMeasure(line: String): Measure? {
             humidity = fields[3].toDoubleOrNull(),
         ),
         takenAt,
+        tare = fields.getOrNull(4) == "tare",
     )
 }
 
@@ -31,15 +33,21 @@ fun encodeHistory(history: List<Measure>): String = history.joinToString("\n", t
 fun decodeHistory(text: String): List<Measure> =
     text.lineSequence().filter { it.isNotBlank() }.mapNotNull(::decodeMeasure).toList()
 
-/** Ajoute une pesée en gardant l'ordre chronologique et la limite de taille. */
-fun appendToHistory(history: List<Measure>, measure: Measure): List<Measure> =
-    (history + measure).sortedBy { it.takenAt }.takeLast(HISTORY_LIMIT)
+/** La dernière tare et ce qui la suit : avant elle, les poids ne partent pas du même zéro. */
+fun sinceLastTare(history: List<Measure>): List<Measure> =
+    history.drop(history.indexOfLast { it.tare }.coerceAtLeast(0))
 
-/** Écart de poids entre les deux dernières pesées, et la pesée de comparaison. */
-fun lastWeightChange(history: List<Measure>): Pair<Double, Measure>? {
+/** Ajoute des pesées en gardant l'ordre chronologique et la limite de taille. */
+fun addToHistory(history: List<Measure>, measures: List<Measure>): List<Measure> =
+    (history + measures).sortedBy { it.takenAt }.takeLast(HISTORY_LIMIT)
+
+private const val DAY_MS = 24 * 60 * 60_000L
+
+/** Écart de poids sur les dernières 24 heures (ou depuis la première pesée), et la pesée de comparaison. */
+fun dailyWeightChange(history: List<Measure>): Pair<Double, Measure>? {
     val weighed = history.filter { it.reading.weight != null }
     if (weighed.size < 2) return null
     val last = weighed.last()
-    val previous = weighed[weighed.size - 2]
+    val previous = weighed.lastOrNull { it.takenAt <= last.takenAt - DAY_MS } ?: weighed.first()
     return (last.reading.weight!! - previous.reading.weight!!) to previous
 }

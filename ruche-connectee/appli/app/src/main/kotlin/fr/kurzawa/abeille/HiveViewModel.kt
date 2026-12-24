@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.max
 
 enum class BluetoothStatus { Unsupported, PermissionNeeded, Off, Ready }
 
@@ -28,7 +30,7 @@ sealed interface Link {
     data class Connected(val device: PairedDevice) : Link
 }
 
-enum class MeasureKind { Weigh, Zero }
+enum class MeasureKind { Sync, Weigh, Zero, Calibrate }
 
 data class RunningMeasure(val kind: MeasureKind, val startedAt: Long)
 
@@ -39,6 +41,9 @@ data class HiveUiState(
     val running: RunningMeasure? = null,
     val lastMeasure: Measure? = null,
     val history: List<Measure> = emptyList(),
+    /** Réglages et numéro de programme du boîtier ; null tant qu'il ne les a pas donnés. */
+    val box: JournalHeader? = null,
+    val version: String = "",
     val update: AppUpdate? = null,
     val updating: Boolean = false,
     val message: String? = null,
@@ -53,7 +58,7 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
     private val store = HiveStore(application)
     private val updater = Updater(application)
 
-    private val _state = MutableStateFlow(HiveUiState())
+    private val _state = MutableStateFlow(HiveUiState(version = updater.installed.versionName.orEmpty()))
     val state: StateFlow<HiveUiState> = _state.asStateFlow()
 
     private var connection: HiveConnection? = null
@@ -103,7 +108,10 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
                 opened.awaitClosed()
                 onLinkClosed(opened)
             }
-            measure(MeasureKind.Weigh)
+            onHive { hive, address ->
+                sync(hive, address)
+                weigh(hive, address)
+            }
         }
     }
 
@@ -116,36 +124,89 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(link = Link.Idle) }
     }
 
-    /**
-     * Pesée : ajoutée à l'historique. Tare : le boîtier enregistre son zéro puis pèse (environ 0) ;
-     * cette valeur s'affiche mais n'entre pas dans l'historique.
-     */
-    fun measure(kind: MeasureKind) {
+    fun weigh() = onHive(::weigh)
+
+    /** Le boîtier note la tare dans son journal : la récupérer la place dans l'historique, sur tous les téléphones. */
+    fun tare() = onHive { hive, address ->
+        val measure = measure(hive, MeasureKind.Zero, ZERO_COMMAND).copy(tare = true)
+        if (measure.reading.weight == null) throw HiveException("Le boîtier n'a pas donné de poids : tare impossible.")
+        show(address, measure)
+        sync(hive, address)
+    }
+
+    fun calibrate(kilos: Double) = onHive { hive, address ->
+        val measure = measure(hive, MeasureKind.Calibrate, calibrateCommand(kilos))
+        val error = abs((measure.reading.weight ?: 0.0) - kilos)
+        if (error > max(0.2, kilos * 0.02)) {
+            throw HiveException("Étalonnage refusé : refaites la tare balance vide, puis posez le poids indiqué.")
+        }
+        show(address, measure)
+        _state.update { it.copy(message = "Étalonnage enregistré dans le boîtier.") }
+    }
+
+    fun setInterval(minutes: Int) = onHive { hive, _ ->
+        val kept = hive.setInterval(minutes)
+        _state.update { it.copy(box = kept) }
+    }
+
+    /** Une seule demande au boîtier à la fois. */
+    private fun onHive(block: suspend (HiveConnection, String) -> Unit) {
         val current = connection ?: return
         val address = (state.value.link as? Link.Connected)?.device?.address ?: return
         if (measureJob?.isActive == true) return
         measureJob = viewModelScope.launch {
-            _state.update { it.copy(running = RunningMeasure(kind, System.currentTimeMillis())) }
             try {
-                val reading = current.measure(if (kind == MeasureKind.Zero) ZERO_COMMAND else WEIGH_COMMAND)
-                val takenAt = System.currentTimeMillis()
-                if (kind == MeasureKind.Zero && reading.weight == null) {
-                    throw HiveException("Le boîtier n'a pas donné de poids : tare impossible.")
-                }
-                val measure = Measure(reading, takenAt)
-                store.setLastMeasure(address, measure)
-                _state.update { it.copy(lastMeasure = measure) }
-                if (kind == MeasureKind.Weigh) {
-                    val history = appendToHistory(store.history(address), measure)
-                    store.setHistory(address, history)
-                    _state.update { it.copy(history = history) }
-                }
+                block(current, address)
             } catch (e: HiveException) {
                 _state.update { it.copy(message = e.message) }
             } finally {
                 _state.update { it.copy(running = null) }
             }
         }
+    }
+
+    private fun running(kind: MeasureKind) =
+        _state.update { it.copy(running = RunningMeasure(kind, System.currentTimeMillis())) }
+
+    private suspend fun measure(hive: HiveConnection, kind: MeasureKind, command: String): Measure {
+        running(kind)
+        return Measure(hive.measure(command), System.currentTimeMillis())
+    }
+
+    private suspend fun weigh(hive: HiveConnection, address: String) {
+        val measure = measure(hive, MeasureKind.Weigh, WEIGH_COMMAND)
+        show(address, measure)
+        addMeasures(address, listOf(measure))
+    }
+
+    /** Récupère les pesées faites sans téléphone. La marque n'avance qu'une fois les pesées enregistrées. */
+    private suspend fun sync(hive: HiveConnection, address: String) {
+        running(MeasureKind.Sync)
+        val mark = store.syncMark(address)
+        val (header, lines) = hive.journal(mark)
+        val now = System.currentTimeMillis()
+        val rate = clockRate(mark, header, now)
+        val measures = lines.mapNotNull { parseJournalEntry(it, now, rate) }
+        addMeasures(address, measures)
+        store.setSyncMark(address, header.markAt(now))
+        val weighed = measures.count { !it.tare }
+        _state.update {
+            it.copy(
+                box = header,
+                message = if (weighed > 0) "Pesées automatiques récupérées : $weighed." else it.message,
+            )
+        }
+    }
+
+    private fun show(address: String, measure: Measure) {
+        store.setLastMeasure(address, measure)
+        _state.update { it.copy(lastMeasure = measure) }
+    }
+
+    private fun addMeasures(address: String, measures: List<Measure>) {
+        val history = addToHistory(store.history(address), measures)
+        store.setHistory(address, history)
+        _state.update { it.copy(history = history) }
     }
 
     private fun checkUpdate() {

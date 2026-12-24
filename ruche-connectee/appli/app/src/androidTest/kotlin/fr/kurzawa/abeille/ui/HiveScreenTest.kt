@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +26,7 @@ import fr.kurzawa.abeille.BluetoothStatus
 import fr.kurzawa.abeille.AppUpdate
 import fr.kurzawa.abeille.HiveReading
 import fr.kurzawa.abeille.HiveUiState
+import fr.kurzawa.abeille.JournalHeader
 import fr.kurzawa.abeille.Link
 import fr.kurzawa.abeille.Measure
 import fr.kurzawa.abeille.MeasureKind
@@ -60,6 +65,8 @@ class HiveScreenTest {
         link = Link.Connected(hc06),
         lastMeasure = history.last(),
         history = history,
+        box = JournalHeader(boot = 4, uptime = 9_000, interval = 60, first = 0, count = 0, program = 3),
+        version = "2.3",
     )
 
     private fun show(state: HiveUiState) {
@@ -144,10 +151,52 @@ class HiveScreenTest {
     }
 
     @Test
-    fun tareFaite_afficheeSansEntrerDansLHistorique() {
-        show(connected.copy(lastMeasure = Measure(HiveReading(0.0, 20.3, 58.0), now)))
+    fun tareFaite_laCourbeRepartDElle() {
+        val tare = Measure(HiveReading(0.0, 20.3, 58.0), now, tare = true)
+        show(connected.copy(lastMeasure = tare, history = history + tare))
         rule.onNodeWithText("Tare faite", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("kg depuis", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("La courbe s'affichera dès la deuxième pesée.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("41,2 kg").performScrollTo().assertIsDisplayed()
         capture("7-tare-faite")
+    }
+
+    @Test
+    fun peseesAutomatiques_courbeDepuisLaTareEtReglages() {
+        val tare = Measure(HiveReading(0.0, 12.0, 70.0), now - 12 * day, tare = true)
+        val hourly = List(12 * 24) { i ->
+            val swing = 0.25 * kotlin.math.sin(i * Math.PI / 12)
+            Measure(HiveReading(1.0 + i * 0.01 + swing, 14.0 + 20 * swing, 65.0), tare.takenAt + (i + 1) * hour)
+        }
+        show(connected.copy(lastMeasure = hourly.last(), history = history + tare + hourly))
+        capture("10-automatique-haut")
+        rule.onNodeWithText("Le boîtier pèse tout seul", substring = true).performScrollTo()
+        rule.onNodeWithText("environ 20 jours", substring = true).assertExists()
+        rule.onNodeWithText("1 h").assertIsSelected()
+        rule.onNodeWithText("Appli version 2.3 · boîtier version 3").performScrollTo().assertIsDisplayed()
+        capture("11-automatique-reglages")
+        rule.onNodeWithText("30 min").performClick()
+        assertEquals(listOf(HiveAction.SetInterval(30)), actions)
+    }
+
+    @Test
+    fun recuperationEnCours_reglagesBloques() {
+        show(connected.copy(running = RunningMeasure(MeasureKind.Sync, now - 3_000)))
+        rule.onNodeWithText("Récupération des pesées automatiques", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Récupération…").assertIsNotEnabled()
+        capture("12-recuperation")
+        rule.onNodeWithText("30 min").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun etalonnage_poidsSaisiAvecUneVirgule() {
+        show(connected)
+        rule.onNodeWithText("Étalonner avec un poids connu").performScrollTo().performClick()
+        rule.onNodeWithText("Étalonner").assertIsNotEnabled()
+        rule.onNodeWithText("Poids posé").performTextInput("9,2")
+        capture("13-etalonnage")
+        rule.onNodeWithText("Étalonner").assertIsEnabled().performClick()
+        assertEquals(listOf(HiveAction.Calibrate(9.2)), actions)
     }
 
     @Test

@@ -8,11 +8,14 @@ dans le temps et savoir ce qui se passe à l'intérieur : miellée, consommation
 
 ## Ce que fait l'appli
 
-- Se reconnecte toute seule au dernier boîtier utilisé et lance une pesée.
-- Affiche le poids, l'écart depuis la pesée précédente, l'humidité et la température.
+- Se reconnecte toute seule au dernier boîtier utilisé, récupère les pesées qu'il a faites sans téléphone, puis pèse.
+- Règle l'intervalle des pesées automatiques : 15 minutes, 30 minutes, 1 heure ou 2 heures.
+- Affiche le poids, l'écart sur les dernières 24 heures, l'humidité et la température.
 - Garde l'historique des pesées (courbe et liste) ; une pesée ratée se supprime en la touchant, dans la liste ou sur la courbe.
 - Tare : ce qui est sur la balance compte pour 0 kg. Le boîtier la garde après une coupure.
-  Les pesées déjà faites ne sont pas modifiées.
+  La courbe repart de la dernière tare ; les pesées d'avant restent dans la liste.
+- Étalonnage de la balance avec un poids connu.
+- Numéros de version de l'appli et du programme du boîtier, en bas de l'écran.
 - Historique rangé par boîtier : changer de boîtier n'efface rien.
 
 ## Comment l'appli parle au boîtier
@@ -20,8 +23,10 @@ dans le temps et savoir ce qui se passe à l'intérieur : miellée, consommation
 Bluetooth classique, port série (SPP), module « ABEILLE » appairé dans les réglages du téléphone.
 Dès qu'il est appairé, l'appli s'y connecte toute seule.
 
-1. L'appli envoie `start` (peser) ou `zero` (balance vide : enregistrer le zéro dans le boîtier).
-2. Le boîtier répond une ligne en 2 à 4 secondes : `41.20kg/58.45%/20.11°C`.
+1. À la connexion, l'appli demande au boîtier les pesées faites depuis la dernière récupération (`journal`).
+2. Pour peser (`start`) ou faire la tare (`zero`), il répond une ligne en 2 à 4 secondes : `41.20kg/58.45%/20.11°C`.
+
+Toutes les commandes sont décrites dans `boitier/README.md`.
 
 La ligne peut arriver en plusieurs morceaux, l'appli les recolle. Elle reconnaît chaque valeur à son
 unité, et accepte `nan` pour un capteur en panne. Elle lit encore les lignes sans unités de l'ancien programme.

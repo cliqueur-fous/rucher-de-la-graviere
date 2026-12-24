@@ -12,7 +12,7 @@
 //   journal <démarrage> <numéro> : relevés à partir de ce numéro (tous si le boîtier a redémarré depuis)
 // Une pesée : « 41.20kg/58.45%/20.11°C », poids, humidité, température ; « nan » pour un capteur muet.
 // Le journal :
-//   journal <démarrage> <minutes depuis l'allumage> <intervalle> <premier numéro> <nombre>
+//   journal <démarrage> <minutes depuis l'allumage> <intervalle> <premier numéro> <nombre> <programme>
 //   <âge>;<pesée>        ou  <âge>;<pesée>;tare
 //   fin
 
@@ -21,6 +21,7 @@
 #include <SoftwareSerial.h>
 #include <Wire.h>
 
+const uint8_t PROGRAMME = 3;             // numéro affiché en bas de l'appli : l'augmenter à chaque changement
 const uint8_t BROCHE_BLUETOOTH_RX = 3;   // reçoit : relié au TXD du module
 const uint8_t BROCHE_BLUETOOTH_TX = 2;   // envoie : relié au RXD du module
 const uint8_t BROCHE_BALANCE_DOUT = 4;
@@ -176,7 +177,8 @@ void envoyerJournal(Stream &lien, uint16_t demarrage, uint32_t numero)
   lien.print(minutes); lien.print(' ');
   lien.print(reglages.intervalle); lien.print(' ');
   lien.print(premier); lien.print(' ');
-  lien.print(total - premier);
+  lien.print(total - premier); lien.print(' ');
+  lien.print(PROGRAMME);
   lien.print(F("\r\n"));
   for (uint32_t n = premier; n < total; n++)
   {

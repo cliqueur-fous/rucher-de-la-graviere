@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
@@ -42,6 +44,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,6 +53,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -71,17 +75,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.kurzawa.abeille.AppUpdate
 import fr.kurzawa.abeille.BluetoothStatus
 import fr.kurzawa.abeille.HiveUiState
+import fr.kurzawa.abeille.INTERVALS
+import fr.kurzawa.abeille.JOURNAL_CAPACITY
 import fr.kurzawa.abeille.Link
 import fr.kurzawa.abeille.Measure
 import fr.kurzawa.abeille.MeasureKind
 import fr.kurzawa.abeille.PairedDevice
-import fr.kurzawa.abeille.lastWeightChange
+import fr.kurzawa.abeille.dailyWeightChange
+import fr.kurzawa.abeille.sinceLastTare
 import kotlinx.coroutines.delay
 
 sealed interface HiveAction {
@@ -89,6 +97,8 @@ sealed interface HiveAction {
     data object Disconnect : HiveAction
     data object Weigh : HiveAction
     data object Zero : HiveAction
+    data class Calibrate(val kilos: Double) : HiveAction
+    data class SetInterval(val minutes: Int) : HiveAction
     data object CancelMeasure : HiveAction
     data class DeleteMeasure(val measure: Measure) : HiveAction
     data object FixBluetooth : HiveAction
@@ -110,6 +120,7 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
     }
     var showDevices by rememberSaveable { mutableStateOf(false) }
     var confirmZero by rememberSaveable { mutableStateOf(false) }
+    var calibrate by rememberSaveable { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Measure?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -158,6 +169,13 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
                 )
             }
             HistoryCard(state.history, now, onSelect = { toDelete = it })
+            state.box?.let { SettingsCard(state, it.interval, onAction, onCalibrate = { calibrate = true }) }
+            Text(
+                listOfNotNull("Appli version ${state.version}", state.box?.let { "boîtier version ${it.program}" }).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 
@@ -184,14 +202,22 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
             dismissButton = { TextButton(colors = linkColors(), onClick = { confirmZero = false }) { Text("Annuler") } },
         )
     }
+    if (calibrate) {
+        CalibrateDialog(onDismiss = { calibrate = false }, onCalibrate = { onAction(HiveAction.Calibrate(it)) })
+    }
     toDelete?.let { measure ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Supprimer cette pesée ?") },
+            title = { Text(if (measure.tare) "Supprimer cette tare ?" else "Supprimer cette pesée ?") },
             text = {
                 Text(
-                    "${formatValue(measure.reading.weight, 1)} kg, ${formatTakenAt(measure.takenAt, now)}. " +
-                        "Elle disparaîtra de la courbe.",
+                    if (measure.tare) {
+                        "Tare faite ${formatTakenAt(measure.takenAt, now)}. La courbe reprendra les pesées d'avant ; " +
+                            "le boîtier garde son zéro."
+                    } else {
+                        "${formatValue(measure.reading.weight, 1)} kg, ${formatTakenAt(measure.takenAt, now)}. " +
+                            "Elle disparaîtra de la courbe."
+                    },
                 )
             },
             confirmButton = {
@@ -312,9 +338,7 @@ private fun WeightCard(state: HiveUiState, now: Long) {
     val colors = MaterialTheme.colorScheme
     val last = state.lastMeasure
     val weight = last?.reading?.weight
-    // Le dernier affichage peut être un zéro qui vient d'être fait : il n'entre pas dans l'historique.
-    val isZero = last != null && last != state.history.lastOrNull()
-    val change = if (isZero) null else lastWeightChange(state.history)
+    val change = if (last?.tare == true) null else dailyWeightChange(sinceLastTare(state.history))
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -373,20 +397,23 @@ private fun WeightCard(state: HiveUiState, now: Long) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "${if (running.kind == MeasureKind.Zero) "Tare" else "Pesée"} en cours · " +
-                        formatElapsed(now - running.startedAt),
+                    when (running.kind) {
+                        MeasureKind.Sync -> "Récupération des pesées automatiques"
+                        MeasureKind.Weigh -> "Pesée en cours"
+                        MeasureKind.Zero -> "Tare en cours"
+                        MeasureKind.Calibrate -> "Étalonnage en cours"
+                    } + " · " + formatElapsed(now - running.startedAt),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
-                    "Quelques secondes, sans toucher la balance.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                if (running.kind != MeasureKind.Sync) {
+                    Text("Quelques secondes, sans toucher la balance.", style = MaterialTheme.typography.bodySmall)
+                }
             } else {
                 Text(
                     when {
                         last == null -> "Aucune pesée pour l'instant"
-                        isZero -> "Tare faite ${formatTakenAt(last.takenAt, now)}"
+                        last.tare -> "Tare faite ${formatTakenAt(last.takenAt, now)}"
                         else -> "Pesée ${formatTakenAt(last.takenAt, now)}"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -446,7 +473,7 @@ private fun HistoryCard(history: List<Measure>, now: Long, onSelect: (Measure) -
         Column(Modifier.padding(20.dp)) {
             Text("Évolution du poids", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
-            WeightChart(history, onDelete = onSelect)
+            WeightChart(remember(history) { sinceLastTare(history) }, onDelete = onSelect)
             if (history.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 Text("Pesées", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
@@ -485,7 +512,7 @@ private fun HistoryRow(measure: Measure, now: Long, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Text(
-            "${formatValue(reading.weight, 1)} kg",
+            if (measure.tare) "Tare" else "${formatValue(reading.weight, 1)} kg",
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.SemiBold,
         )
@@ -500,6 +527,76 @@ private fun HistoryRow(measure: Measure, now: Long, onClick: () -> Unit) {
             modifier = Modifier.width(92.dp),
         )
     }
+}
+
+/** Réglages gardés par le boîtier : modifiables seulement quand il est connecté et libre. */
+@Composable
+private fun SettingsCard(state: HiveUiState, interval: Int, onAction: (HiveAction) -> Unit, onCalibrate: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val enabled = state.link is Link.Connected && state.running == null
+    val days = (JOURNAL_CAPACITY * interval / (24 * 60)).coerceAtLeast(1)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text("Pesée automatique", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Le boîtier pèse tout seul, même sans téléphone, et garde environ $days jours. " +
+                    "Les pesées arrivent ici à la connexion. Laissez-le allumé : une coupure efface " +
+                    "celles qui n'ont pas été récupérées.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                INTERVALS.forEach { minutes ->
+                    FilterChip(
+                        selected = minutes == interval,
+                        enabled = enabled,
+                        onClick = { onAction(HiveAction.SetInterval(minutes)) },
+                        label = { Text(if (minutes < 60) "$minutes min" else "${minutes / 60} h") },
+                    )
+                }
+            }
+            TextButton(colors = linkColors(), onClick = onCalibrate, enabled = enabled) {
+                Text("Étalonner avec un poids connu")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalibrateDialog(onDismiss: () -> Unit, onCalibrate: (Double) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val kilos = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it < 300 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Scale, contentDescription = null) },
+        title = { Text("Étalonner la balance") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Faites d'abord la tare, balance vide. Posez ensuite un poids connu, le plus lourd possible, et tapez-le ici.")
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Poids posé") },
+                    suffix = { Text("kg") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+            }
+        },
+        confirmButton = {
+            Button(enabled = kilos != null, onClick = {
+                onDismiss()
+                kilos?.let(onCalibrate)
+            }) { Text("Étalonner") }
+        },
+        dismissButton = { TextButton(colors = linkColors(), onClick = onDismiss) { Text("Annuler") } },
+    )
 }
 
 @Composable
@@ -524,6 +621,11 @@ private fun BottomAction(state: HiveUiState, onAction: (HiveAction) -> Unit, onO
                         if (state.bluetooth == BluetoothStatus.PermissionNeeded) "Autoriser le Bluetooth" else "Activer le Bluetooth",
                         style = label,
                     )
+                }
+                state.running?.kind == MeasureKind.Sync -> Button(onClick = {}, enabled = false, modifier = size) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Récupération…", style = label)
                 }
                 state.running != null -> OutlinedButton(onClick = { onAction(HiveAction.CancelMeasure) }, modifier = size) {
                     Text("Annuler la mesure", style = label)

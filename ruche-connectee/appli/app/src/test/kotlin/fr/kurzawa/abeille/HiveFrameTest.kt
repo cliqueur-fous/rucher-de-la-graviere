@@ -106,12 +106,4 @@ class HiveFrameTest {
         assertEquals("1/2/3/", assembler.append("1/2/3/\r\n4/5/6/\r\n".toByteArray()))
         assertEquals("4/5/6/", assembler.append(ByteArray(0)))
     }
-
-    @Test
-    fun `assembleur - flush rend la ligne sans fin de ligne puis se vide`() {
-        val assembler = FrameAssembler()
-        assertNull(assembler.append("35.42/0.00/54.31/".toByteArray()))
-        assertEquals("35.42/0.00/54.31/", assembler.flush())
-        assertNull(assembler.flush())
-    }
 }

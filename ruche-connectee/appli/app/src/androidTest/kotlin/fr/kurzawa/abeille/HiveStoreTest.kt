@@ -52,4 +52,13 @@ class HiveStoreTest {
         HiveStore(context).clearLastMeasure(ruche1)
         assertNull(HiveStore(context).lastMeasure(ruche1))
     }
+
+    @Test
+    fun marqueDeRecuperationParBoitier() {
+        assertNull(HiveStore(context).syncMark(ruche1))
+        val mark = SyncMark(boot = 4, next = 481, uptime = 28_800, at = 1_792_000_000_000)
+        HiveStore(context).setSyncMark(ruche1, mark)
+        assertEquals(mark, HiveStore(context).syncMark(ruche1))
+        assertNull(HiveStore(context).syncMark(ruche2))
+    }
 }

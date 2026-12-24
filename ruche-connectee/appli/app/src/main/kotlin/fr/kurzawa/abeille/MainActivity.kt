@@ -73,8 +73,10 @@ private fun HiveRoute(viewModel: HiveViewModel = viewModel()) {
         when (action) {
             is HiveAction.PickDevice -> viewModel.connect(action.device)
             HiveAction.Disconnect -> viewModel.disconnect()
-            HiveAction.Weigh -> viewModel.measure(MeasureKind.Weigh)
-            HiveAction.Zero -> viewModel.measure(MeasureKind.Zero)
+            HiveAction.Weigh -> viewModel.weigh()
+            HiveAction.Zero -> viewModel.tare()
+            is HiveAction.Calibrate -> viewModel.calibrate(action.kilos)
+            is HiveAction.SetInterval -> viewModel.setInterval(action.minutes)
             HiveAction.CancelMeasure -> viewModel.cancelMeasure()
             is HiveAction.DeleteMeasure -> viewModel.deleteMeasure(action.measure)
             HiveAction.MessageShown -> viewModel.messageShown()

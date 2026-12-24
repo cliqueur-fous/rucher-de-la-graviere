@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.widget.Toast
@@ -29,11 +30,13 @@ fun parseUpdate(text: String, installed: Long): AppUpdate? {
 }
 
 class Updater(private val context: Context) {
+    val installed: PackageInfo get() = context.packageManager.getPackageInfo(context.packageName, 0)
+
     /** La version à proposer, ou null : appli à jour, ou pas d'Internet au rucher. */
     suspend fun check(): AppUpdate? = withContext(Dispatchers.IO) {
-        val installed = PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
         try {
-            parseUpdate(download("abeille.txt").use { it.readBytes().decodeToString() }, installed)
+            val latest = download("abeille.txt").use { it.readBytes().decodeToString() }
+            parseUpdate(latest, PackageInfoCompat.getLongVersionCode(installed))
         } catch (_: IOException) {
             null
         }
