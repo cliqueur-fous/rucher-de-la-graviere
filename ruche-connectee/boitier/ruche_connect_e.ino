@@ -1,112 +1,130 @@
-// include
-#include "HX711.h"                  // bibliothèque pour piloter le capteur de poids
-#include <Wire.h>                   // bibliothèque pour creer un bus I2C
-#include <SoftwareSerial.h>         // bibliotheque pour creer un port serie
+// Balance de ruche connectée : Arduino Nano Every, balance HX711, capteur SHT30, module Bluetooth « ABEILLE ».
+//
+// Commandes, par Bluetooth ou par le câble USB (9600 bauds), avec ou sans fin de ligne :
+//   start : pèse et répond
+//   zero  : balance vide, enregistre le zéro (gardé après une coupure), puis pèse et répond
+// Réponse : poids, humidité, température, par exemple « 41.20kg/58.45%/20.11°C ».
+// Un capteur qui ne répond pas donne « nan » à la place de sa valeur.
 
-// special variable                          
-HX711 scale;
-SoftwareSerial hc06(2, 3); 
-#define Addr 0x44         // SHT30 I2C address is 0x44(68)
+#include <EEPROM.h>
+#include <HX711.h>
+#include <SoftwareSerial.h>
+#include <Wire.h>
 
-//global variable
-float Weight=0;
-float Temperature=0;
-float Humidity=0;
-String Message="";  
+const uint8_t BROCHE_BLUETOOTH_RX = 3;   // reçoit : relié au TXD du module
+const uint8_t BROCHE_BLUETOOTH_TX = 2;   // envoie : relié au RXD du module
+const uint8_t BROCHE_BALANCE_DOUT = 4;
+const uint8_t BROCHE_BALANCE_SCK = 5;
+const uint8_t ADRESSE_SHT30 = 0x44;
+
+const float ECHELLE = -24000.0;          // étalonnage : unités du HX711 par kg
+const uint8_t LECTURES = 20;             // moyenne d'une pesée, 2 secondes à 10 lectures par seconde
+const unsigned long SILENCE_MS = 100;    // une commande sans fin de ligne est finie après ce silence
+const uint32_t ZERO_ENREGISTRE = 0x52554348;  // marque en EEPROM : « un zéro a été enregistré »
+
+struct Zero { uint32_t marque; long valeur; };
+
+SoftwareSerial bluetooth(BROCHE_BLUETOOTH_RX, BROCHE_BLUETOOTH_TX);
+HX711 balance;
 
 void setup()
 {
-  
-  Wire.begin(); // Initialise I2C communication as MASTER
-  hc06.begin(9600); 
-  scale.begin(4, 5);
-  scale.tare(1000);
-  scale.set_scale(20987.22);
   Serial.begin(9600);
-  delay(300);
+  bluetooth.begin(9600);
+  Wire.begin();
+  balance.begin(BROCHE_BALANCE_DOUT, BROCHE_BALANCE_SCK);
+  balance.set_scale(ECHELLE);
+
+  Zero zero;
+  EEPROM.get(0, zero);
+  if (zero.marque == ZERO_ENREGISTRE) balance.set_offset(zero.valeur);
+  else if (balance.wait_ready_timeout(1000)) balance.tare(LECTURES);
 }
 
 void loop()
 {
-  if(hc06.available())
+  traiterCommande(bluetooth);
+  traiterCommande(Serial);
+}
+
+void traiterCommande(Stream &lien)
+{
+  if (!lien.available()) return;
+  String commande = lireCommande(lien);
+  if (commande == "zero") enregistrerZero();
+  else if (commande != "start") return;
+  envoyerMesure(lien);
+}
+
+String lireCommande(Stream &lien)
+{
+  String commande = "";
+  unsigned long dernier = millis();
+  while (millis() - dernier < SILENCE_MS)
   {
-    Read_Bluetooth();
-    Get_poids(Weight);
-    Get_Temp_humi(Temperature, Humidity);
-    Transmit_Bleutooth();
+    if (!lien.available()) continue;
+    char c = lien.read();
+    dernier = millis();
+    if (c == '\n') break;
+    if (commande.length() < 16) commande += c;
   }
+  commande.trim();
+  return commande;
 }
 
-void Read_Bluetooth()
+void enregistrerZero()
 {
-  while (hc06.available() >0)
-  {
-    Message += (char)hc06.read(); 
-    delay(10);
-  }
-  return 0;
+  if (!balance.wait_ready_timeout(1000)) return;   // balance muette : on garde l'ancien zéro
+  balance.tare(LECTURES);
+  Zero zero = {ZERO_ENREGISTRE, balance.get_offset()};
+  EEPROM.put(0, zero);
 }
 
-void Transmit_Bleutooth()
+void envoyerMesure(Stream &lien)
 {
-  if (Message!="")
-  {
-    Serial.print(Message);
-    Trame(Weight,Temperature,Humidity);
-    hc06.print(Message);
-    Message="";
-  }  
+  float poids = balance.wait_ready_timeout(1000) ? balance.get_units(LECTURES) : NAN;
+  float temperature, humidite;
+  lireCapteur(temperature, humidite);
+
+  lien.print(poids, 2);
+  lien.print(F("kg/"));
+  lien.print(humidite, 2);
+  lien.print(F("%/"));
+  lien.print(temperature, 2);
+  lien.print(F("°C\r\n"));
 }
 
-void Get_poids(float &Value)
+// SHT30 : mesure unique, puis 2 octets et un contrôle pour la température, pareil pour l'humidité.
+void lireCapteur(float &temperature, float &humidite)
 {
-  if (scale.is_ready())
-  {
-    Value = scale.get_units(1000);  
-  }
-  return 0;
-}
-
-void Get_Temp_humi(float Value1, float &Value2)
-{
-unsigned int data[6];
-  
-  // Start I2C Transmission
-  Wire.beginTransmission(Addr);
-  // Send measurement command
+  temperature = NAN;
+  humidite = NAN;
+  Wire.beginTransmission(ADRESSE_SHT30);
   Wire.write(0x2C);
   Wire.write(0x06);
-  // Stop I2C transmission
-  Wire.endTransmission();
-  delay(500);
+  if (Wire.endTransmission() != 0) return;
+  delay(20);
+  if (Wire.requestFrom(ADRESSE_SHT30, (size_t)6) != 6) return;
 
-  // Request 6 bytes of data
-  Wire.requestFrom(Addr, 6);
-
-  // Read 6 bytes of data
-  // cTemp msb, cTemp lsb, cTemp crc, humidity msb, humidity lsb, humidity crc
-  if (Wire.available() == 6)
-  {
-    data[0] = Wire.read();
-    data[1] = Wire.read();
-    data[2] = Wire.read();
-    data[3] = Wire.read();
-    data[4] = Wire.read();
-    data[5] = Wire.read();
-  }
-
-  // Convert the data
-  Value1 = ((((data[0] * 256.0) + data[1]) * 175) / 65535.0) - 45;
-  Value2 = ((((data[3] * 256.0) + data[4]) * 100) / 65535.0);
-  Serial.print(Value1,Value2);
-  return 0;
+  uint8_t octets[6];
+  for (uint8_t &octet : octets) octet = Wire.read();
+  if (controle(octets) == octets[2]) temperature = valeurBrute(octets) * 175.0 / 65535.0 - 45.0;
+  if (controle(octets + 3) == octets[5]) humidite = valeurBrute(octets + 3) * 100.0 / 65535.0;
 }
 
-void Trame(float &Value1, float &Value2, float &Value3 )
+uint16_t valeurBrute(const uint8_t *octets)
 {
-  Message= (String) Value1 + "/" + (String) Value2 + "/" + (String) Value3 + "/" + "\r\n";
-  Value1 = 0;
-  Value2 = 0;
-  Value3 = 0;
-  return 0;
+  return (uint16_t)octets[0] << 8 | octets[1];
+}
+
+// CRC-8 du SHT30 (polynôme 0x31, départ 0xFF) sur deux octets.
+uint8_t controle(const uint8_t *octets)
+{
+  uint8_t crc = 0xFF;
+  for (uint8_t i = 0; i < 2; i++)
+  {
+    crc ^= octets[i];
+    for (uint8_t bit = 0; bit < 8; bit++) crc = crc & 0x80 ? crc << 1 ^ 0x31 : crc << 1;
+  }
+  return crc;
 }
