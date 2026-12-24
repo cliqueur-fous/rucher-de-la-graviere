@@ -39,6 +39,7 @@ Autoriser l'installation depuis cette source, puis ouvrir le fichier.
 
 Ensuite l'appli se met à jour depuis elle-même : à l'ouverture, elle affiche « Nouvelle version » et
 un bouton « Mettre à jour » (il faut Internet à ce moment-là). Les pesées sont gardées.
+En bas de l'écran, sous le numéro de version, « Vérifier les mises à jour » lance la recherche à la demande.
 
 ## Publier une mise à jour
 

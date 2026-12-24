@@ -32,13 +32,13 @@ fun parseUpdate(text: String, installed: Long): AppUpdate? {
 class Updater(private val context: Context) {
     val installed: PackageInfo get() = context.packageManager.getPackageInfo(context.packageName, 0)
 
-    /** La version à proposer, ou null : appli à jour, ou pas d'Internet au rucher. */
+    /** La version à proposer, ou null si l'appli est à jour. */
     suspend fun check(): AppUpdate? = withContext(Dispatchers.IO) {
         try {
             val latest = download("abeille.txt").use { it.readBytes().decodeToString() }
             parseUpdate(latest, PackageInfoCompat.getLongVersionCode(installed))
         } catch (_: IOException) {
-            null
+            throw HiveException("Vérification impossible : pas de connexion à Internet.")
         }
     }
 

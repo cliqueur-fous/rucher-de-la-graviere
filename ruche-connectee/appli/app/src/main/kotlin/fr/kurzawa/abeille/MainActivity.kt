@@ -80,6 +80,7 @@ private fun HiveRoute(viewModel: HiveViewModel = viewModel()) {
             HiveAction.CancelMeasure -> viewModel.cancelMeasure()
             is HiveAction.DeleteMeasure -> viewModel.deleteMeasure(action.measure)
             HiveAction.MessageShown -> viewModel.messageShown()
+            HiveAction.CheckUpdate -> viewModel.checkUpdate(asked = true)
             HiveAction.InstallUpdate -> if (context.packageManager.canRequestPackageInstalls()) {
                 viewModel.installUpdate()
             } else {

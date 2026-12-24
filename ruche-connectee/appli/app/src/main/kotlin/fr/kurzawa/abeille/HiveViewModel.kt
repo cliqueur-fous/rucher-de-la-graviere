@@ -209,11 +209,19 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(history = history) }
     }
 
-    private fun checkUpdate() {
-        if (updateJob?.isActive == true || state.value.update != null) return
+    /** À chaque ouverture, sans un mot au rucher sans Internet ; demandée par le bouton ([asked]), elle répond toujours. */
+    fun checkUpdate(asked: Boolean = false) {
+        if (state.value.updating || !asked && updateJob?.isActive == true) return
+        updateJob?.cancel()
         updateJob = viewModelScope.launch {
-            val update = updater.check()
-            _state.update { it.copy(update = update) }
+            val answer = try {
+                val update = updater.check()
+                _state.update { it.copy(update = update) }
+                "L'appli est à jour.".takeIf { update == null }
+            } catch (e: HiveException) {
+                e.message
+            }
+            if (asked) _state.update { it.copy(message = answer) }
         }
     }
 

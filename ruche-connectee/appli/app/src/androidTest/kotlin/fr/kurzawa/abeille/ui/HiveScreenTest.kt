@@ -135,6 +135,17 @@ class HiveScreenTest {
         capture("9-mise-a-jour")
         rule.onNodeWithText("Mettre à jour").performClick()
         assertEquals(listOf(HiveAction.InstallUpdate), actions)
+        rule.onNodeWithText("Installer la version 9.9").performScrollTo().performClick()
+        assertEquals(listOf(HiveAction.InstallUpdate, HiveAction.InstallUpdate), actions)
+    }
+
+    @Test
+    fun versionAffichee_etMiseAJourVerifiableALaMain() {
+        show(connected.copy(link = Link.Idle, box = null))
+        rule.onNodeWithText("Appli version 2.3").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Vérifier les mises à jour").performScrollTo().performClick()
+        capture("14-version")
+        assertEquals(listOf(HiveAction.CheckUpdate), actions)
     }
 
     @Test

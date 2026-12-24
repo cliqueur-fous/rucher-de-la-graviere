@@ -105,6 +105,7 @@ sealed interface HiveAction {
     data object FixBluetooth : HiveAction
     data object OpenBluetoothSettings : HiveAction
     data object MessageShown : HiveAction
+    data object CheckUpdate : HiveAction
     data object InstallUpdate : HiveAction
 }
 
@@ -171,12 +172,7 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
             }
             HistoryCard(state.history, now, onSelect = { toDelete = it })
             state.box?.let { SettingsCard(state, it.interval, onAction, onCalibrate = { calibrate = true }) }
-            Text(
-                listOfNotNull("Appli version ${state.version}", state.box?.let { "boîtier version ${it.program}" }).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
+            Versions(state, onAction)
         }
     }
 
@@ -527,6 +523,25 @@ private fun HistoryRow(measure: Measure, now: Long, onClick: () -> Unit) {
             textAlign = TextAlign.End,
             modifier = Modifier.width(92.dp),
         )
+    }
+}
+
+@Composable
+private fun Versions(state: HiveUiState, onAction: (HiveAction) -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            listOfNotNull("Appli version ${state.version}", state.box?.let { "boîtier version ${it.program}" }).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val update = state.update
+        TextButton(
+            colors = linkColors(),
+            enabled = !state.updating,
+            onClick = { onAction(if (update == null) HiveAction.CheckUpdate else HiveAction.InstallUpdate) },
+        ) {
+            Text(if (update == null) "Vérifier les mises à jour" else "Installer la version ${update.versionName}")
+        }
     }
 }
 
