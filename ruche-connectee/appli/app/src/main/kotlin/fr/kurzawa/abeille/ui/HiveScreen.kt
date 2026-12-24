@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Hive
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Scale
@@ -558,6 +559,11 @@ private fun SettingsCard(state: HiveUiState, interval: Int, onAction: (HiveActio
                         enabled = enabled,
                         onClick = { onAction(HiveAction.SetInterval(minutes)) },
                         label = { Text(if (minutes < 60) "$minutes min" else "${minutes / 60} h") },
+                        leadingIcon = if (minutes == interval) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }

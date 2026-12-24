@@ -33,9 +33,11 @@ fun encodeHistory(history: List<Measure>): String = history.joinToString("\n", t
 fun decodeHistory(text: String): List<Measure> =
     text.lineSequence().filter { it.isNotBlank() }.mapNotNull(::decodeMeasure).toList()
 
-/** La dernière tare et ce qui la suit : avant elle, les poids ne partent pas du même zéro. */
-fun sinceLastTare(history: List<Measure>): List<Measure> =
-    history.drop(history.indexOfLast { it.tare }.coerceAtLeast(0))
+/**
+ * Les pesées d'après la dernière tare : avant elle, le zéro était autre. Sans la tare elle-même :
+ * faite balance vide, son 0 kg écraserait l'évolution d'une ruche de 40 kg.
+ */
+fun sinceLastTare(history: List<Measure>): List<Measure> = history.drop(history.indexOfLast { it.tare } + 1)
 
 /** Ajoute des pesées en gardant l'ordre chronologique et la limite de taille. */
 fun addToHistory(history: List<Measure>, measures: List<Measure>): List<Measure> =

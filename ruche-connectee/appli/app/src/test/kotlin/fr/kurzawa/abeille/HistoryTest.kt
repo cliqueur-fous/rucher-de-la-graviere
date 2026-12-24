@@ -90,8 +90,10 @@ class HistoryTest {
     @Test
     fun `courbe reprise a la derniere tare`() {
         val before = listOf(measure(100, 40.0), Measure(HiveReading(0.0, null, null), 200, tare = true), measure(300, 0.4))
-        val last = listOf(Measure(HiveReading(0.0, null, null), 400, tare = true), measure(500, 0.2))
-        assertEquals(last, sinceLastTare(before + last))
+        val tare = Measure(HiveReading(0.0, null, null), 400, tare = true)
+        val after = listOf(measure(500, 40.2), measure(600, 40.5))
+        assertEquals(after, sinceLastTare(before + tare + after))
+        assertEquals("tare tout juste faite", emptyList<Measure>(), sinceLastTare(before + tare))
         assertEquals("sans tare, tout l'historique", listOf(measure(100, 40.0)), sinceLastTare(listOf(measure(100, 40.0))))
         assertEquals(emptyList<Measure>(), sinceLastTare(emptyList()))
     }

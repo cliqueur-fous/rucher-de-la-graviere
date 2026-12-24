@@ -156,7 +156,7 @@ class HiveScreenTest {
         show(connected.copy(lastMeasure = tare, history = history + tare))
         rule.onNodeWithText("Tare faite", substring = true).assertIsDisplayed()
         rule.onNodeWithText("kg depuis", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("La courbe s'affichera dès la deuxième pesée.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Les pesées s'afficheront ici.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("41,2 kg").performScrollTo().assertIsDisplayed()
         capture("7-tare-faite")
     }
