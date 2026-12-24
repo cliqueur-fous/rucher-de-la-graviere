@@ -60,6 +60,10 @@ private fun HiveRoute(viewModel: HiveViewModel = viewModel()) {
         viewModel.refresh()
     }
 
+    val installPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (context.packageManager.canRequestPackageInstalls()) viewModel.installUpdate()
+    }
+
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose { }
@@ -72,9 +76,15 @@ private fun HiveRoute(viewModel: HiveViewModel = viewModel()) {
             HiveAction.Weigh -> viewModel.measure(MeasureKind.Weigh)
             HiveAction.Zero -> viewModel.measure(MeasureKind.Zero)
             HiveAction.CancelMeasure -> viewModel.cancelMeasure()
-            HiveAction.ClearZero -> viewModel.clearZero()
             is HiveAction.DeleteMeasure -> viewModel.deleteMeasure(action.measure)
             HiveAction.MessageShown -> viewModel.messageShown()
+            HiveAction.InstallUpdate -> if (context.packageManager.canRequestPackageInstalls()) {
+                viewModel.installUpdate()
+            } else {
+                installPermissionLauncher.launch(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null)),
+                )
+            }
             HiveAction.OpenBluetoothSettings -> context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             HiveAction.FixBluetooth -> when (state.bluetooth) {
                 BluetoothStatus.PermissionNeeded -> if (permissionBlocked) {

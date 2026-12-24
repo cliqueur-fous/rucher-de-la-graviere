@@ -39,7 +39,8 @@ data class HiveUiState(
     val running: RunningMeasure? = null,
     val lastMeasure: Measure? = null,
     val history: List<Measure> = emptyList(),
-    val weightOffset: Double = 0.0,
+    val update: AppUpdate? = null,
+    val updating: Boolean = false,
     val message: String? = null,
 )
 
@@ -50,12 +51,14 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
     private val adapter: BluetoothAdapter? =
         application.getSystemService(BluetoothManager::class.java)?.adapter
     private val store = HiveStore(application)
+    private val updater = Updater(application)
 
     private val _state = MutableStateFlow(HiveUiState())
     val state: StateFlow<HiveUiState> = _state.asStateFlow()
 
     private var connection: HiveConnection? = null
     private var measureJob: Job? = null
+    private var updateJob: Job? = null
     private var autoConnectDone = false
 
     init {
@@ -64,6 +67,7 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Relit le Bluetooth et les appareils appairés ; connecte une fois le dernier boîtier, ou « ABEILLE ». */
     fun refresh() {
+        checkUpdate()
         val status = bluetoothStatus()
         val devices = if (status == BluetoothStatus.Ready) pairedDevices() else emptyList()
         _state.update { it.copy(bluetooth = status, devices = devices) }
@@ -113,10 +117,8 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Pesée : le poids lu moins la correction du zéro, ajouté à l'historique déjà corrigé
-     * (une nouvelle remise à zéro ne réécrit pas les anciennes pesées).
-     * Remise à zéro : le boîtier enregistre son zéro, et le poids qu'il lit ensuite (environ 0) devient
-     * la correction, ce qui efface l'ancienne ; il n'entre pas dans l'historique.
+     * Pesée : ajoutée à l'historique. Tare : le boîtier enregistre son zéro puis pèse (environ 0) ;
+     * cette valeur s'affiche mais n'entre pas dans l'historique.
      */
     fun measure(kind: MeasureKind) {
         val current = connection ?: return
@@ -127,23 +129,16 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val reading = current.measure(if (kind == MeasureKind.Zero) ZERO_COMMAND else WEIGH_COMMAND)
                 val takenAt = System.currentTimeMillis()
-                when (kind) {
-                    MeasureKind.Weigh -> {
-                        val offset = store.weightOffset(address)
-                        val measure = Measure(reading.copy(weight = reading.weight?.minus(offset)), takenAt)
-                        val history = appendToHistory(store.history(address), measure)
-                        store.setHistory(address, history)
-                        store.setLastMeasure(address, measure)
-                        _state.update { it.copy(lastMeasure = measure, history = history) }
-                    }
-                    MeasureKind.Zero -> {
-                        val offset = reading.weight
-                            ?: throw HiveException("Le boîtier n'a pas donné de poids : remise à zéro impossible.")
-                        val measure = Measure(reading.copy(weight = 0.0), takenAt)
-                        store.setWeightOffset(address, offset)
-                        store.setLastMeasure(address, measure)
-                        _state.update { it.copy(weightOffset = offset, lastMeasure = measure) }
-                    }
+                if (kind == MeasureKind.Zero && reading.weight == null) {
+                    throw HiveException("Le boîtier n'a pas donné de poids : tare impossible.")
+                }
+                val measure = Measure(reading, takenAt)
+                store.setLastMeasure(address, measure)
+                _state.update { it.copy(lastMeasure = measure) }
+                if (kind == MeasureKind.Weigh) {
+                    val history = appendToHistory(store.history(address), measure)
+                    store.setHistory(address, history)
+                    _state.update { it.copy(history = history) }
                 }
             } catch (e: HiveException) {
                 _state.update { it.copy(message = e.message) }
@@ -153,14 +148,31 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun cancelMeasure() {
-        measureJob?.cancel()
+    private fun checkUpdate() {
+        if (updateJob?.isActive == true || state.value.update != null) return
+        updateJob = viewModelScope.launch {
+            val update = updater.check()
+            _state.update { it.copy(update = update) }
+        }
     }
 
-    fun clearZero() {
-        val address = store.deviceAddress ?: return
-        store.setWeightOffset(address, 0.0)
-        _state.update { it.copy(weightOffset = 0.0) }
+    /** Android ferme l'appli pour la remplacer : elle se rouvre à jour. */
+    fun installUpdate() {
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch {
+            _state.update { it.copy(updating = true) }
+            try {
+                updater.install()
+            } catch (e: HiveException) {
+                _state.update { it.copy(message = e.message) }
+            } finally {
+                _state.update { it.copy(updating = false) }
+            }
+        }
+    }
+
+    fun cancelMeasure() {
+        measureJob?.cancel()
     }
 
     /** Retire une pesée ratée (couvercle ouvert, quelqu'un appuyé sur la ruche…). */
@@ -180,7 +192,6 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadDevice(address: String) {
         _state.update {
             it.copy(
-                weightOffset = store.weightOffset(address),
                 lastMeasure = store.lastMeasure(address),
                 history = store.history(address),
             )

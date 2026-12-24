@@ -5,16 +5,19 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -64,14 +67,23 @@ internal fun timeToX(times: List<Long>, left: Float, right: Float): List<Float> 
     return times.map { left + (right - left) * (it - start).toFloat() / span }
 }
 
+/** Position verticale d'un poids, entre la première et la dernière graduation. */
+internal fun weightToY(weight: Double, low: Double, high: Double, top: Float, bottom: Float): Float =
+    (bottom - (bottom - top) * ((weight - low) / (high - low))).toFloat()
+
+/** Le point le plus proche du doigt, hauteur comprise : deux pesées de la même heure restent distinctes. */
+internal fun nearestPoint(xs: List<Float>, ys: List<Float>, x: Float, y: Float): Int =
+    xs.indices.minBy { (xs[it] - x) * (xs[it] - x) + (ys[it] - y) * (ys[it] - y) }
+
 /**
- * Courbe du poids dans le temps. Un toucher (ou un glissé) sur la courbe affiche la pesée
- * la plus proche dans la ligne du haut ; la liste des pesées sous la courbe sert de tableau.
+ * Courbe du poids dans le temps. Toucher un point affiche sa pesée dans la ligne du haut, avec
+ * « Supprimer » ; un glissé parcourt les dates. La liste sous la courbe sert de tableau.
  */
 @Composable
-fun WeightChart(history: List<Measure>, modifier: Modifier = Modifier) {
+fun WeightChart(history: List<Measure>, onDelete: (Measure) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val points = remember(history) { history.mapNotNull { m -> m.reading.weight?.let { m.takenAt to it } } }
+    val measures = remember(history) { history.filter { it.reading.weight != null } }
+    val points = remember(measures) { measures.map { it.takenAt to it.reading.weight!! } }
     if (points.size < 2) {
         Text(
             if (points.isEmpty()) "Les pesées s'afficheront ici." else "La courbe s'affichera dès la deuxième pesée.",
@@ -97,30 +109,42 @@ fun WeightChart(history: List<Measure>, modifier: Modifier = Modifier) {
         tickLabels.maxOf { measurer.measure(it, labelStyle).size.width } + with(density) { 8.dp.toPx() }
     }
     val edge = with(density) { 8.dp.toPx() }
-    fun nearest(x: Float, width: Float): Int {
+    val dateHeight = with(density) { 20.dp.toPx() }
+    fun nearestTo(finger: Offset, width: Float, height: Float): Int = nearestPoint(
+        timeToX(points.map { it.first }, axisWidth, width - edge),
+        points.map { weightToY(it.second, ticks.first(), ticks.last(), edge, height - dateHeight) },
+        finger.x,
+        finger.y,
+    )
+    fun nearestDate(x: Float, width: Float): Int {
         val xs = timeToX(points.map { it.first }, axisWidth, width - edge)
         return xs.indices.minBy { abs(xs[it] - x) }
     }
 
     val (shownAt, shownWeight) = points[selected ?: points.lastIndex]
     Column(modifier) {
-        Text(
-            "${formatValue(shownWeight, 1)} kg · ${formatShortDate(shownAt)} à ${formatHour(shownAt)}",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = colors.onSurface,
-        )
-        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${formatValue(shownWeight, 1)} kg · ${formatShortDate(shownAt)} à ${formatHour(shownAt)}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            selected?.let {
+                TextButton(colors = linkColors(), onClick = { onDelete(measures[it]) }) { Text("Supprimer") }
+            }
+        }
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(180.dp)
                 .pointerInput(points) {
-                    detectTapGestures { selected = nearest(it.x, size.width.toFloat()) }
+                    detectTapGestures { selected = nearestTo(it, size.width.toFloat(), size.height.toFloat()) }
                 }
                 .pointerInput(points) {
                     detectHorizontalDragGestures { change, _ ->
-                        selected = nearest(change.position.x, size.width.toFloat())
+                        selected = nearestDate(change.position.x, size.width.toFloat())
                     }
                 }
                 .semantics {
@@ -130,14 +154,11 @@ fun WeightChart(history: List<Measure>, modifier: Modifier = Modifier) {
                         "maximum ${formatValue(points.maxOf { it.second }, 1)} kg."
                 },
         ) {
-            val dateHeight = with(density) { 20.dp.toPx() }
-            val top = with(density) { 8.dp.toPx() }
+            val top = edge
             val bottom = size.height - dateHeight
             val left = axisWidth
             val right = size.width - edge
-            val low = ticks.first()
-            val high = ticks.last()
-            fun y(weight: Double) = (bottom - (bottom - top) * ((weight - low) / (high - low))).toFloat()
+            fun y(weight: Double) = weightToY(weight, ticks.first(), ticks.last(), top, bottom)
 
             ticks.forEachIndexed { i, tick ->
                 drawLine(colors.outlineVariant, Offset(left, y(tick)), Offset(right, y(tick)), strokeWidth = 1f)

@@ -4,16 +4,22 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fr.kurzawa.abeille.BluetoothStatus
+import fr.kurzawa.abeille.AppUpdate
 import fr.kurzawa.abeille.HiveReading
 import fr.kurzawa.abeille.HiveUiState
 import fr.kurzawa.abeille.Link
@@ -21,11 +27,11 @@ import fr.kurzawa.abeille.Measure
 import fr.kurzawa.abeille.MeasureKind
 import fr.kurzawa.abeille.PairedDevice
 import fr.kurzawa.abeille.RunningMeasure
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * L'écran réel, nourri d'états réels, actions relevées. Chaque scénario enregistre une capture
@@ -102,7 +108,7 @@ class HiveScreenTest {
     fun courbeEtListeDesPesees() {
         show(connected)
         rule.onNodeWithText("Évolution du poids").assertIsDisplayed()
-        rule.onNodeWithText("Touchez une pesée ratée pour la supprimer.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Touchez une pesée ratée pour la supprimer, ici ou sur la courbe.").performScrollTo().assertIsDisplayed()
         capture("4-evolution")
     }
 
@@ -116,21 +122,47 @@ class HiveScreenTest {
     }
 
     @Test
-    fun remiseAZero_demandeConfirmationBalanceVide() {
+    fun nouvelleVersion_proposeeEtInstallableEnUnAppui() {
+        show(connected.copy(update = AppUpdate(99, "9.9", "Bouton Tare à côté de Peser.")))
+        rule.onNodeWithText("Nouvelle version 9.9").assertIsDisplayed()
+        capture("9-mise-a-jour")
+        rule.onNodeWithText("Mettre à jour").performClick()
+        assertEquals(listOf(HiveAction.InstallUpdate), actions)
+    }
+
+    @Test
+    fun tare_aCoteDePeser_apresConfirmation() {
         show(connected)
-        rule.onNodeWithText("Mettre à zéro").performScrollTo().performClick()
-        rule.onNodeWithText("Balance vide ?").assertIsDisplayed()
-        capture("6-remise-a-zero")
-        rule.onAllNodesWithText("Mettre à zéro").onLast().performClick()
+        rule.onNodeWithText("Tare").assertIsDisplayed()
+        rule.onNodeWithText("Peser la ruche").assertIsDisplayed()
+        rule.onNodeWithText("Tare").performClick()
+        rule.onNodeWithText("Faire la tare ?").assertIsDisplayed()
+        capture("6-tare")
+        assertEquals(emptyList<HiveAction>(), actions)
+        rule.onNodeWithText("Faire la tare").performClick()
         assertEquals(listOf(HiveAction.Zero), actions)
     }
 
     @Test
-    fun correctionDuZero_afficheeEtAnnulable() {
-        show(connected.copy(weightOffset = 0.32))
-        rule.onNodeWithText("La balance vide affichait 0,32 kg : retiré de chaque pesée.").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Annuler la correction").performScrollTo().performClick()
-        assertEquals(listOf(HiveAction.ClearZero), actions)
+    fun tareFaite_afficheeSansEntrerDansLHistorique() {
+        show(connected.copy(lastMeasure = Measure(HiveReading(0.0, 20.3, 58.0), now)))
+        rule.onNodeWithText("Tare faite", substring = true).assertIsDisplayed()
+        capture("7-tare-faite")
+    }
+
+    @Test
+    fun pointDeLaCourbe_toucheEtSupprimeApresConfirmation() {
+        show(connected)
+        val chart = rule.onNodeWithContentDescription("Courbe du poids", substring = true)
+        chart.performScrollTo()
+        rule.onNodeWithText("Supprimer").assertDoesNotExist()
+        chart.performTouchInput { click(topRight + Offset(-12.dp.toPx(), 24.dp.toPx())) }
+        capture("8-point-touche")
+        rule.onNodeWithText("Supprimer").performClick()
+        rule.onNodeWithText("Supprimer cette pesée ?").assertIsDisplayed()
+        assertEquals(emptyList<HiveAction>(), actions)
+        rule.onAllNodesWithText("Supprimer").onLast().performClick()
+        assertEquals(listOf(HiveAction.DeleteMeasure(history.last())), actions)
     }
 
     @Test

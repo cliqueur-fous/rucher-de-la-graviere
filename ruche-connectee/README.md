@@ -10,10 +10,10 @@ dans le temps et savoir ce qui se passe à l'intérieur : miellée, consommation
 
 - Se reconnecte toute seule au dernier boîtier utilisé et lance une pesée.
 - Affiche le poids, l'écart depuis la pesée précédente, l'humidité et la température.
-- Garde l'historique des pesées (courbe et liste) ; une pesée ratée se supprime d'un toucher.
-- Remise à zéro : balance vide, le boîtier enregistre son zéro et le garde après une coupure.
+- Garde l'historique des pesées (courbe et liste) ; une pesée ratée se supprime en la touchant, dans la liste ou sur la courbe.
+- Tare : ce qui est sur la balance compte pour 0 kg. Le boîtier la garde après une coupure.
   Les pesées déjà faites ne sont pas modifiées.
-- Historique et zéro rangés par boîtier : changer de boîtier n'efface rien.
+- Historique rangé par boîtier : changer de boîtier n'efface rien.
 
 ## Comment l'appli parle au boîtier
 
@@ -28,9 +28,17 @@ unité, et accepte `nan` pour un capteur en panne. Elle lit encore les lignes sa
 
 ## Installer
 
-L'APK signé se construit avec `./gradlew assembleRelease` dans `appli/` et sort dans
-`appli/app/build/outputs/apk/release/app-release.apk`. Sur le téléphone : autoriser
-l'installation depuis cette source, ouvrir l'APK. Android 8 minimum.
+Première fois, sur le téléphone (Android 8 minimum) :
+https://github.com/cliqueur-fous/rucher-de-la-graviere/releases/latest/download/abeille.apk
+Autoriser l'installation depuis cette source, puis ouvrir le fichier.
+
+Ensuite l'appli se met à jour depuis elle-même : à l'ouverture, elle affiche « Nouvelle version » et
+un bouton « Mettre à jour » (il faut Internet à ce moment-là). Les pesées sont gardées.
+
+## Publier une mise à jour
+
+1. Augmenter `versionCode` et `versionName` dans `appli/app/build.gradle.kts`, commit, push.
+2. `appli/publier.sh "Ce qui change"` : tests, APK signé, publication GitHub.
 
 L'ancienne appli App Inventor (`appinventor.ai_aurelienkurzawa.abeille`) peut rester installée
 à côté ; elle peut être désinstallée une fois la nouvelle validée sur le boîtier.

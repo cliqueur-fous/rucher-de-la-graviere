@@ -46,4 +46,20 @@ class WeightChartTest {
     fun `pesees au meme instant - etalees regulierement`() {
         assertEquals(listOf(10f, 55f, 100f), timeToX(listOf(5L, 5L, 5L), 10f, 100f))
     }
+
+    @Test
+    fun `point touche - deux pesees de la meme minute se distinguent par la hauteur`() {
+        val xs = listOf(10f, 200f, 201f)
+        val ys = listOf(50f, 40f, 140f)
+        assertEquals(2, nearestPoint(xs, ys, 199f, 130f))
+        assertEquals(1, nearestPoint(xs, ys, 203f, 45f))
+        assertEquals(0, nearestPoint(xs, ys, 0f, 0f))
+    }
+
+    @Test
+    fun `hauteur - la graduation du bas est en bas, celle du haut en haut`() {
+        assertEquals(100f, weightToY(38.0, 38.0, 42.0, 8f, 100f), 0.01f)
+        assertEquals(8f, weightToY(42.0, 38.0, 42.0, 8f, 100f), 0.01f)
+        assertEquals(54f, weightToY(40.0, 38.0, 42.0, 8f, 100f), 0.01f)
+    }
 }

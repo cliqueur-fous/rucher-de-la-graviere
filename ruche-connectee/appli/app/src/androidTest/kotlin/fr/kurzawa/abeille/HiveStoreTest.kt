@@ -29,18 +29,6 @@ class HiveStoreTest {
     }
 
     @Test
-    fun correctionDuZeroParBoitier() {
-        val store = HiveStore(context)
-        store.setWeightOffset(ruche1, 0.32)
-        store.setWeightOffset(ruche2, -0.1)
-        val reread = HiveStore(context)
-        println("offsets relus : ${reread.weightOffset(ruche1)} / ${reread.weightOffset(ruche2)}")
-        assertEquals(0.32, reread.weightOffset(ruche1), 0.0)
-        assertEquals(-0.1, reread.weightOffset(ruche2), 0.0)
-        assertEquals(0.0, reread.weightOffset("00:00:00:00:00:00"), 0.0)
-    }
-
-    @Test
     fun historiqueParBoitierSansPerte() {
         val history1 = listOf(
             Measure(HiveReading(38.42, null, 61.3), 1_792_000_000_000),

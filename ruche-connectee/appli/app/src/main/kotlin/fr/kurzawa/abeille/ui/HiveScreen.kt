@@ -50,7 +50,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -75,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.kurzawa.abeille.AppUpdate
 import fr.kurzawa.abeille.BluetoothStatus
 import fr.kurzawa.abeille.HiveUiState
 import fr.kurzawa.abeille.Link
@@ -90,11 +90,11 @@ sealed interface HiveAction {
     data object Weigh : HiveAction
     data object Zero : HiveAction
     data object CancelMeasure : HiveAction
-    data object ClearZero : HiveAction
     data class DeleteMeasure(val measure: Measure) : HiveAction
     data object FixBluetooth : HiveAction
     data object OpenBluetoothSettings : HiveAction
     data object MessageShown : HiveAction
+    data object InstallUpdate : HiveAction
 }
 
 /** Pesées listées sous la courbe, puis par paquets à la demande. */
@@ -122,7 +122,7 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { BottomAction(state, onAction, onOpenDevices = { showDevices = true }) },
+        bottomBar = { BottomAction(state, onAction, onOpenDevices = { showDevices = true }, onZero = { confirmZero = true }) },
     ) { padding ->
         Column(
             Modifier
@@ -133,6 +133,7 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Header(state, onOpenDevices = { showDevices = true })
+            state.update?.let { UpdateCard(it, state.updating, onInstall = { onAction(HiveAction.InstallUpdate) }) }
             BluetoothNotice(state.bluetooth)
             WeightCard(state, now)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -157,7 +158,6 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
                 )
             }
             HistoryCard(state.history, now, onSelect = { toDelete = it })
-            ZeroCard(state, onZero = { confirmZero = true }, onClear = { onAction(HiveAction.ClearZero) })
         }
     }
 
@@ -168,18 +168,18 @@ fun HiveScreen(state: HiveUiState, onAction: (HiveAction) -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmZero = false },
             icon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null) },
-            title = { Text("Balance vide ?") },
+            title = { Text("Faire la tare ?") },
             text = {
                 Text(
-                    "Retirez tout ce qui est posé sur la balance. La pesée qui suit devient le zéro, " +
-                        "retiré de toutes les pesées suivantes. Comptez jusqu'à 2 minutes.",
+                    "Ce qui est sur la balance en ce moment comptera pour 0 kg : balance vide, ou ruche déjà posée " +
+                        "pour ne suivre que son évolution. Le boîtier garde la tare, même éteint.",
                 )
             },
             confirmButton = {
                 Button(onClick = {
                     confirmZero = false
                     onAction(HiveAction.Zero)
-                }) { Text("Mettre à zéro") }
+                }) { Text("Faire la tare") }
             },
             dismissButton = { TextButton(colors = linkColors(), onClick = { confirmZero = false }) { Text("Annuler") } },
         )
@@ -252,6 +252,33 @@ private fun LinkStatus(link: Link) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun UpdateCard(update: AppUpdate, updating: Boolean, onInstall: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text(
+                "Nouvelle version ${update.versionName}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (update.notes.isNotEmpty()) Text(update.notes, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onInstall, enabled = !updating) {
+                Text(if (updating) "Installation…" else "Mettre à jour")
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "L'appli se ferme à la fin : rouvrez-la. Vos pesées sont gardées.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 
@@ -346,20 +373,20 @@ private fun WeightCard(state: HiveUiState, now: Long) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "${if (running.kind == MeasureKind.Zero) "Remise à zéro" else "Pesée"} en cours · " +
+                    "${if (running.kind == MeasureKind.Zero) "Tare" else "Pesée"} en cours · " +
                         formatElapsed(now - running.startedAt),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Le boîtier fait la moyenne de 1 000 pesées : comptez jusqu'à 2 minutes.",
+                    "Quelques secondes, sans toucher la balance.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {
                 Text(
                     when {
                         last == null -> "Aucune pesée pour l'instant"
-                        isZero -> "Remise à zéro faite ${formatTakenAt(last.takenAt, now)}"
+                        isZero -> "Tare faite ${formatTakenAt(last.takenAt, now)}"
                         else -> "Pesée ${formatTakenAt(last.takenAt, now)}"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -419,7 +446,7 @@ private fun HistoryCard(history: List<Measure>, now: Long, onSelect: (Measure) -
         Column(Modifier.padding(20.dp)) {
             Text("Évolution du poids", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
-            WeightChart(history)
+            WeightChart(history, onDelete = onSelect)
             if (history.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 Text("Pesées", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
@@ -432,7 +459,7 @@ private fun HistoryCard(history: List<Measure>, now: Long, onSelect: (Measure) -
                     }
                 }
                 Text(
-                    "Touchez une pesée ratée pour la supprimer.",
+                    "Touchez une pesée ratée pour la supprimer, ici ou sur la courbe.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -476,45 +503,7 @@ private fun HistoryRow(measure: Measure, now: Long, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ZeroCard(state: HiveUiState, onZero: () -> Unit, onClear: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.outlinedCardColors(containerColor = colors.background),
-    ) {
-        Row(
-            Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = colors.secondary)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Remise à zéro", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (state.weightOffset == 0.0) {
-                        "Balance vide, elle doit afficher 0. Sinon, remettez-la à zéro."
-                    } else {
-                        "La balance vide affichait ${formatValue(state.weightOffset, 2)} kg : retiré de chaque pesée."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            TextButton(colors = linkColors(), onClick = onZero, enabled = state.link is Link.Connected && state.running == null) {
-                Text("Mettre à zéro")
-            }
-        }
-        if (state.weightOffset != 0.0) {
-            TextButton(colors = linkColors(), onClick = onClear, modifier = Modifier.padding(start = 46.dp, bottom = 8.dp)) {
-                Text("Annuler la correction")
-            }
-        }
-    }
-}
-
-@Composable
-private fun BottomAction(state: HiveUiState, onAction: (HiveAction) -> Unit, onOpenDevices: () -> Unit) {
+private fun BottomAction(state: HiveUiState, onAction: (HiveAction) -> Unit, onOpenDevices: () -> Unit, onZero: () -> Unit) {
     if (state.bluetooth == BluetoothStatus.Unsupported) return
     Surface(color = MaterialTheme.colorScheme.background) {
         Box(
@@ -539,10 +528,13 @@ private fun BottomAction(state: HiveUiState, onAction: (HiveAction) -> Unit, onO
                 state.running != null -> OutlinedButton(onClick = { onAction(HiveAction.CancelMeasure) }, modifier = size) {
                     Text("Annuler la mesure", style = label)
                 }
-                state.link is Link.Connected -> Button(onClick = { onAction(HiveAction.Weigh) }, modifier = size) {
-                    Icon(Icons.Rounded.Scale, contentDescription = null)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Peser la ruche", style = label)
+                state.link is Link.Connected -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = onZero, modifier = Modifier.height(58.dp)) { Text("Tare", style = label) }
+                    Button(onClick = { onAction(HiveAction.Weigh) }, modifier = size) {
+                        Icon(Icons.Rounded.Scale, contentDescription = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Peser la ruche", style = label)
+                    }
                 }
                 state.link is Link.Connecting -> Button(onClick = {}, enabled = false, modifier = size) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
