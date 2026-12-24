@@ -110,7 +110,7 @@ class HiveConnection private constructor(
                     try {
                         device.createInsecureRfcommSocketToServiceRecord(SERIAL_PORT_UUID).connectOrClose()
                     } catch (_: IOException) {
-                        throw HiveException("Impossible de joindre le boîtier. Est-il allumé et à portée ?")
+                        throw HiveException("Impossible de joindre le boîtier. Est-il allumé, à portée, et libre (pas relié à un autre téléphone) ?")
                     }
                 }
                 HiveConnection(socket, scope)

@@ -43,6 +43,9 @@ data class HiveUiState(
     val message: String? = null,
 )
 
+/** Nom Bluetooth du boîtier : reconnu dès l'appairage, sans avoir à le choisir dans la liste. */
+private const val HIVE_NAME = "ABEILLE"
+
 class HiveViewModel(application: Application) : AndroidViewModel(application) {
     private val adapter: BluetoothAdapter? =
         application.getSystemService(BluetoothManager::class.java)?.adapter
@@ -59,20 +62,20 @@ class HiveViewModel(application: Application) : AndroidViewModel(application) {
         store.deviceAddress?.let(::loadDevice)
     }
 
-    /** Relit le Bluetooth et les appareils appairés ; au premier passage, reconnecte le dernier boîtier. */
+    /** Relit le Bluetooth et les appareils appairés ; connecte une fois le dernier boîtier, ou « ABEILLE ». */
     fun refresh() {
         val status = bluetoothStatus()
         val devices = if (status == BluetoothStatus.Ready) pairedDevices() else emptyList()
         _state.update { it.copy(bluetooth = status, devices = devices) }
         if (status != BluetoothStatus.Ready || autoConnectDone) return
-        autoConnectDone = true
-        val saved = store.deviceAddress ?: return
-        devices.firstOrNull { it.address == saved }?.let(::connect)
+        val saved = devices.firstOrNull { it.address == store.deviceAddress }
+        (saved ?: devices.firstOrNull { it.name == HIVE_NAME })?.let(::connect)
     }
 
     fun connect(device: PairedDevice) {
         val bluetooth = adapter ?: return
         if (state.value.link is Link.Connecting) return
+        autoConnectDone = true
         disconnect()
         if (device.address != store.deviceAddress) {
             store.deviceAddress = device.address
