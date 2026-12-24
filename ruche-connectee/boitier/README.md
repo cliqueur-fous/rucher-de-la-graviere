@@ -50,6 +50,9 @@ relevés : 5 jours à 15 minutes, 10 jours à 30 minutes, 20 jours à une heure,
 Il n'a pas d'horloge : il donne l'âge de chaque relevé et le téléphone en déduit la date. Son oscillateur dérive
 un peu ; l'appli mesure cette dérive entre deux récupérations et la corrige.
 
+Un blocage de plus de 8 secondes (fil de la balance ou du capteur qui bouge pendant une lecture) redémarre le
+boîtier tout seul : il perd les relevés non récupérés mais reprend ses pesées.
+
 Ouvrir le port USB depuis un ordinateur redémarre le boîtier, donc efface les relevés non récupérés.
 
 Tant qu'aucun zéro n'a été enregistré, le boîtier refait sa tare à chaque allumage, comme avant :

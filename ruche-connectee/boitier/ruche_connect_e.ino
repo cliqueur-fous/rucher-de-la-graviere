@@ -20,6 +20,7 @@
 #include <HX711.h>
 #include <SoftwareSerial.h>
 #include <Wire.h>
+#include <avr/wdt.h>
 
 const uint8_t PROGRAMME = 3;             // numéro affiché en bas de l'appli : l'augmenter à chaque changement
 const uint8_t BROCHE_BLUETOOTH_RX = 3;   // reçoit : relié au TXD du module
@@ -57,6 +58,10 @@ unsigned long debutMinute = 0;
 
 void setup()
 {
+  // Chien de garde : les bibliothèques HX711 et Wire attendent sans limite si un fil bouge en pleine lecture.
+  // Bloqué plus de 8 secondes, le boîtier redémarre seul et reprend ses pesées.
+  _PROTECTED_WRITE(WDT.CTRLA, WDT_PERIOD_8KCLK_gc);
+
   Serial.begin(9600);
   bluetooth.begin(9600);
   Wire.begin();
@@ -77,6 +82,7 @@ void setup()
 
 void loop()
 {
+  wdt_reset();
   compterMinutes();
   if (minutes - dernierReleve >= reglages.intervalle)
   {
@@ -182,6 +188,7 @@ void envoyerJournal(Stream &lien, uint16_t demarrage, uint32_t numero)
   lien.print(F("\r\n"));
   for (uint32_t n = premier; n < total; n++)
   {
+    wdt_reset();                                   // un journal plein dure une vingtaine de secondes
     const Releve &releve = releves[n % CAPACITE];
     Mesure mesure;
     mesure.poids = releve.poids == ABSENT ? NAN : releve.poids / 100.0;
@@ -214,6 +221,7 @@ int16_t centiemes(float valeur)
 
 Mesure mesurer()
 {
+  wdt_reset();
   Mesure mesure;
   mesure.poids = balance.wait_ready_timeout(1000) ? balance.get_units(LECTURES) : NAN;
   lireCapteur(mesure.temperature, mesure.humidite);
